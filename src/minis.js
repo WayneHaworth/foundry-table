@@ -306,7 +306,7 @@ function focusPawn(){
  zoom=7.8;tilt=.39;$('top').textContent='Overhead';frame()
 }
 $('focus').onclick=focusPawn;
-canvas.ondblclick=e=>{if(e.button===0){if(lights.lens?.active)chooseFocus(e,true);else focusPawn()}};
+canvas.ondblclick=e=>{if(e.button===0&&!e.ctrlKey){if(lights.lens?.active)chooseFocus(e,true);else focusPawn()}};
 function hideCase(){
  $('casePanel').hidden=true;$('minis').classList.remove('on');$('minis').setAttribute('aria-expanded','false')
 }

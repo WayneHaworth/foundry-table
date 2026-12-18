@@ -174,7 +174,7 @@ window.addEventListener('keydown',e=>{
  }
 },true);
 canvas.addEventListener('pointerdown',e=>{
- if(e.button||!layout||previousView||drag||(tool&&tool!=='dice')||deploying||incoming)return;
+ if(e.button||e.ctrlKey||!layout||previousView||drag||(tool&&tool!=='dice')||deploying||incoming)return;
  ray(e);
  const hit=rc.intersectObjects(stands.map(s=>s.group),true).find(h=>h.object.visible&&h.object.parent.visible);
  if(!hit)return;

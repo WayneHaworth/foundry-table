@@ -569,7 +569,7 @@ function sync(){
  }
  $('undo').disabled=!history.length;
  hint.classList.toggle('active',!!deploying||!!incoming||blocked);
- hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':'Drag scenery   ·   Right drag to orbit   ·   WASD to pan   ·   Hold middle to measure   ·   Wheel to zoom';
+ hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':'Drag scenery   ·   Right drag to orbit   ·   Middle drag / WASD to pan   ·   Ctrl + left drag to measure   ·   Wheel to zoom';
  redraw()
 }
 const ghostMat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false});
@@ -643,7 +643,7 @@ canvas.onpointerdown=e=>{
  if(drag)return;
  hideCase();canvas.setPointerCapture(e.pointerId);
  const f=ray(e),hit=pick(true),o=hit?.object.userData.entry;
- if(e.button===1&&!e.shiftKey&&!previousView){
+ if(e.button===0&&e.ctrlKey&&!previousView){
   e.preventDefault();
   const origin=hit?.point||f;
   drag={action:'ruler',origin,pointer:e.pointerId};
@@ -652,6 +652,7 @@ canvas.onpointerdown=e=>{
  const base={x:e.clientX,y:e.clientY,theta,tilt,focus:focus.clone(),f};
  if(e.button!==0||previousView){
   drag={...base,action:e.button!==1?'orbit':'pan'};
+  if(drag.action==='pan')e.preventDefault();
   if(drag.action==='pan'&&camera===perspective){
    // Near the horizon the ground plane may be miles from the cursor.
    drag.screen=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()),focus);
@@ -686,7 +687,7 @@ canvas.onpointermove=e=>{
  hoverPoint=e;
  if(drag?.action==='ruler'){
   if(e.pointerId!==drag.pointer)return;
-  if(!(e.buttons&4)){finishDrag();return}
+  if(!(e.buttons&1)){finishDrag();return}
   const floor=ray(e);
   showDistance(drag.origin,pick(true)?.point||floor,e);return
  }

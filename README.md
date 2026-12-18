@@ -6,8 +6,9 @@ A freeform 3D tabletop in an industrial furnace hall. The seven Tithe Guard and 
 
 ## Take a look around
 
-- Right-drag to orbit, **Shift + middle-drag** or use **WASD** to pan and scroll to zoom. Hold the middle mouse button to measure in inches and release it to clear the ruler. Drag a figure to move it and scroll while holding it to rotate. Select a figure and press **F** for a close look.
-- Dragging a figure stops at solid terrain. Hold **Shift** to lift it over low cover. Scroll to rotate selected scenery by 5° or hold **Shift** for 1° steps. Click empty ground to zoom with the wheel again.
+- Right-drag to orbit, middle-drag or use **WASD** to pan and scroll to zoom. Hold **Ctrl** and left-drag to measure in inches. Release the mouse button to clear the ruler.
+- Drag a figure freely across scenery and release it on a clear spot. Scroll while holding it to rotate, or hold **Shift** to lift it past other figures without knocking them over. Select a figure and press **F** for a close look.
+- Scroll to rotate selected scenery by 5° or hold **Shift** for 1° steps. Click empty ground to zoom with the wheel again.
 - Drag a figure from its stand onto the battlefield, or click it and then click a spot to deploy. Under **Miniatures**, use **Regroup Guard** or **Regroup Crew** to deploy a whole squad. **Return squads to stands** recalls one of each figure and leaves the scenery, extra copies and imported models in place.
 - Click a circle on your team stand to highlight its figure. Left-click the A4 sheet to lift it, press **F** to flip it and **Esc** to lower it. Drag the sheet to move it and use **Q** and **E** to rotate it. The team badges open the roster directly.
 - Use **New layout** to shuffle the scenery. For a staged example, open the menu beside it and choose **Load Furnace Watch**. Press **V** to return to the table.
