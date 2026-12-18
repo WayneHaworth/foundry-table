@@ -62,7 +62,7 @@ export function artwork(team,mark,reverse,used){
   button('clear','Clear activation ticks',1105,1153,186,70)
  }else{
   const sections=[
-   ['Set up  /  36″ square','Place two objectives on the ground and one on an accessible platform. Keep them outside deployment and over 9″ apart. Roll off. The winner chooses an edge, deploys first and takes the first turn. Alternate units within 6″ of opposite edges.'],
+   ['Set up','Place two objectives on the ground and one on an accessible platform. Keep them outside deployment and over 9″ apart. Roll off. The winner chooses an edge, deploys first and takes the first turn. Deploy alternately within 6″ of opposite edges on a 36″ board or 12″ on a 48″ board.'],
    ['Alternate activations','Hold and shoot. Advance 6″ and shoot. Rush 12″ without shooting. Charge 12″ into melee. Whoever finishes activating first starts the next round.'],
    ['Attacks','Roll one die per attack. Meet Quality to hit. Defend each hit by rolling Defense or better after subtracting AP. A failed block costs a wound. Remove a model at its Tough value. Finish allocating wounds to an injured rifleman first.'],
    ['Score after four rounds','Check within 3″ at each round end. One side present claims the marker. Both sides make it neutral. An empty marker keeps its owner. Shaken units cannot claim or contest. Most markers after round four wins.']

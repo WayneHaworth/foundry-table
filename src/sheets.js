@@ -5,7 +5,7 @@ function syncSheets(){
  sheetLayout=layout;
  for(const s of stands){
   const p=layout.sheets?.[s.team.side];
-  const valid=p&&[p.x,p.z,p.a].every(Number.isFinite)&&Math.abs(p.x)<22&&Math.abs(p.z+22.75)<31;
+  const valid=p&&[p.x,p.z,p.a].every(Number.isFinite)&&Math.abs(p.x)<boardHalf()+4&&Math.abs(p.z+boardHalf()+4.75)<boardHalf()+13;
   s.turn=(s.turn||0)+1;
   s.current=valid&&p.face===1?1:0;
   s.sheet.rotation.set(0,valid?p.a:0,s.current*pi,'YXZ');
@@ -16,10 +16,10 @@ function placeSheet(s,x,z,lift=0){
  const m=s.sheet,a=m.rotation.y,c=Math.abs(Math.cos(a)),v=Math.abs(Math.sin(a));
  const rx=(sheetW*c+sheetH*v)/2,rz=(sheetW*v+sheetH*c)/2;
  // Let the laminate lie on top of the board or the stand, with its edges
- // inside the oak tabletop. The raised play surface ends at 18 inches.
- x=T.MathUtils.clamp(x,rx-21.7,21.7-rx);
- z=T.MathUtils.clamp(z,rz-53,7.5-rz);
- const board=Math.abs(z+22.75)<18.04+rz&&Math.abs(x)<18.04+rx;
+ // inside the oak tabletop. The raised play surface changes with the board size.
+ x=T.MathUtils.clamp(x,rx-boardHalf()-3.7,boardHalf()+3.7-rx);
+ z=T.MathUtils.clamp(z,rz-2*boardHalf()-17,7.5-rz);
+ const board=Math.abs(z+boardHalf()+4.75)<boardHalf()+.04+rz&&Math.abs(x)<boardHalf()+.04+rx;
  s.restY=board?.36:-.027;
  m.position.set(x,s.restY+lift,z);
  m.updateWorldMatrix(true,true);redraw()

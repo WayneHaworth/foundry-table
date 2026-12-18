@@ -128,7 +128,7 @@ const transport=common+`
  }
  uniform highp sampler3D weather;
  uniform vec2 drift;
- uniform float roll,lowMist,mistAlpha;
+ uniform float roll,lowMist,mistAlpha,boardEdge;
  // The large field forms the banks, a smaller one rolls their edges
  // over and the finest breaks the surface into threads of vapour.
  vec4 vapour(vec3 q){
@@ -158,13 +158,13 @@ const transport=common+`
  }
  vec4 groundHaze(vec3 cam,vec3 dir,float dist,float jitter){
   if(lowMist<=0.||mistAlpha<=0.)return vec4(0.);
-  vec2 range=bounds(cam,dir,vec3(-18.,.025,-18.),vec3(18.,2.,18.),dist);
+  vec2 range=bounds(cam,dir,vec3(-boardEdge,.025,-boardEdge),vec3(boardEdge,2.,boardEdge),dist);
   if(range.y<=range.x)return vec4(0.);
   float dt=(range.y-range.x)/12.;
   float fog=0.,sunlight=0.;
   for(int i=0;i<12;i++){
    vec3 p=cam+dir*(range.x+(float(i)+.25+.5*jitter)*dt);
-   float edge=1.-smoothstep(15.3,17.94,max(abs(p.x),abs(p.z)));
+   float edge=1.-smoothstep(boardEdge-2.7,boardEdge-.06,max(abs(p.x),abs(p.z)));
    float f=bank(p)*edge*smoothstep(.025,.23,p.y);
    if(f<.001)continue;
    fog+=f;
@@ -179,7 +179,7 @@ const transport=common+`
   vec3 point=(viewToWorld*vec4(P,1.)).xyz;
   vec3 dir=normalize(point-cam);
   float dist=length(point-cam);
-  vec2 hit=bounds(cam,dir,vec3(-18.,0.,-18.),vec3(18.,8.,18.),dist);
+  vec2 hit=bounds(cam,dir,vec3(-boardEdge,0.,-boardEdge),vec3(boardEdge,8.,boardEdge),dist);
   float shaft=0.,mist=0.;
   if(hit.y>hit.x){
    float dt=(hit.y-hit.x)/14.;
@@ -517,7 +517,7 @@ export function createEffects(renderer,scene,sun){
     keyShadow:sun.shadow.map.depthTexture,shadowSpace:sun.shadow.matrix,depths:main.depthTexture,
     shaftPower:cycle.shafts,beamColour:beam.set(.00097,.00166,.00276).lerp(warmBeam,Math.max(0,1-Math.abs(17-cycle.hour))).lerp(moonBeam,cycle.moon),
     mistColour:mist.setRGB(.24,.3,.36).multiplyScalar(.35+.65*cycle.power/3.02).lerp(cycle.sun,.085).lerp(silverMist,cycle.moon*.62),
-    lowMist:+$('fieldMist').value*.01,mistAlpha:+$('mistOpacity').value*.01*Math.min(1,fog),drift:air.drift,roll:air.roll,
+    boardEdge:cam.userData.boardEdge||18,lowMist:+$('fieldMist').value*.01,mistAlpha:+$('mistOpacity').value*.01*Math.min(1,fog),drift:air.drift,roll:air.roll,
     smokeDensity:density*.01,smokeRise,windNow:air.current,windWake:air.wake,windTrail:air.trail,
     tiltPlane:plane,guardPieces:(!tilt.checked||guard.checked)?1:0,
     tableBlur:playDOF*(tilt.checked?Math.min(22,h*.015):Math.min(7,h*.005)),orbitDepth:cam.userData.orbitDepth||50,clockTime:t,haze:fog,mirror,bleed,outletCount:count,focusZ,lens,ev:lensModel.active?Math.pow(2,lensModel.exposure):1});

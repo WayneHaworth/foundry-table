@@ -70,7 +70,7 @@ async function regroup(crew){
   const others=layout.figures.filter(o=>!wanted.delete(o.asset));
   if(others.length+assemble(0).length>350){hint.textContent='No room for more figures.';return}
   let group;
-  for(const cz of [14.15,11,8,5,2,-1,-4,-7,-10,-13,-15]){
+  for(const cz of [boardHalf()-3.85,14.15,11,8,5,2,-1,-4,-7,-10,-13,-15]){
    for(const cx of [0,-4,4,-8,8,-12,12]){
     const row=assemble(serial,cx,crew?-cz:cz);
     if(row.every(o=>roomFor(o,false,others)&&!layout.dice.some(d=>Math.hypot(o.site.x-d.p[0],o.site.z-d.p[2])<1.2))){
@@ -141,7 +141,7 @@ function validateFigures(data,ids){
   if(s.type==='bridge'){
    if(!data.links.some(l=>l.id===s.id)||!Number.isFinite(s.t)||s.t<0||s.t>1||!Number.isFinite(s.side)||Math.abs(s.side)>1.15)throw Error()
   }else{
-   if(![s.x,s.z].every(Number.isFinite)||Math.max(Math.abs(s.x),Math.abs(s.z))>18)throw Error();
+   if(![s.x,s.z].every(Number.isFinite)||Math.max(Math.abs(s.x),Math.abs(s.z))>boardHalf(data))throw Error();
    if(s.type==='pad'){if(!data.links.some(l=>l.id===s.id)||!['p','q'].includes(s.end))throw Error()}
    else if(s.type==='deck'){if(!validLevel(data.pieces.find(p=>p.id===s.id),s.floor))throw Error()}
    else if(s.type!=='mat')throw Error()
@@ -181,7 +181,7 @@ function pose(site){
 function surface(e,asset,at,radius){
  const cast=at?new T.Ray(new V(at.x,at.y+.14,at.z),new V(0,-1,0)):rc.ray;
  const f=at?cast.intersectPlane(plane,new V()):ray(e),r=radius??assets.get(asset).r,hits=[];
- if(f&&Math.max(Math.abs(f.x),Math.abs(f.z))<=18)hits.push([f,ground(f)]);
+ if(f&&Math.max(Math.abs(f.x),Math.abs(f.z))<=boardHalf())hits.push([f,ground(f)]);
  if(!e?.altKey){
   const hit=(n,p)=>cast.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(n,p),new V());
   for(const o of layout.pieces){

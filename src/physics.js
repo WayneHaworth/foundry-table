@@ -50,7 +50,7 @@ function shapes(a){
  return a.physics=parts
 }
 function scenery(){
- const signature=JSON.stringify([layout.pieces,layout.links]);
+ const signature=JSON.stringify([boardHalf(),layout.pieces,layout.links]);
  if(solids&&signature===solidKey)return solids;
  solidKey=signature;solids=[];
  let q=new Q(),p=new V();
@@ -59,9 +59,9 @@ function scenery(){
  }
  function box(x,y,z,w,h,d,ground=false){add(new R.Cuboid(w*.5,h*.5,d*.5),x,y,z,Math.hypot(w,h,d)*.5,ground)}
  function drum(x,y,z,r,h){add(new R.Cylinder(h*.5,r),x,y,z,Math.hypot(h*.5,r))}
- box(0,-.45,0,42,.9,42,true);
+ const h=boardHalf(),w=2*h+4;box(0,-.45,0,w,.9,w,true);
  for(const i of [-1,1]){
-  box(i*18.18,6,0,.36,14,40,true);box(0,6,i*18.18,40,14,.36,true)
+  box(i*(h+.18),6,0,.36,14,w,true);box(0,6,i*(h+.18),w,14,.36,true)
  }
  for(const o of layout.pieces){
   p=new V(o.x,0,o.z);q=new Q().setFromAxisAngle(up,o.a);
@@ -108,7 +108,7 @@ function scenery(){
 // Test a proposed pose against the same volume used by the solver.
 function roomFor(o,ignoreTerrain=false,figures=layout.figures){
  const a=assets.get(o.asset),{p,q}=transform(o);
- if(Math.max(Math.abs(p.x),Math.abs(p.z))>18-a.r+.001)return false;
+ if(Math.max(Math.abs(p.x),Math.abs(p.z))>boardHalf()-a.r+.001)return false;
  const body=shapes(a);
  for(const b of figures){
   if(b.id===o.id||!assets.has(b.asset))continue;
@@ -353,5 +353,5 @@ Promise.all([R.init(),Promise.resolve().then(loadType)]).then(()=>{
   const previous=JSON.parse(localStorage.getItem(key));
   restore(previous)
  }catch{generate(true)}
- resize();recollect();setTool();resumeCase()
+ resize();recollect();setTool();resumeCase();prepareKit().catch(err=>{console.error(err);hint.textContent="Field kit could not load."})
 }).catch(err=>{console.error(err);hint.textContent='Physics could not start. Reopen Foundry Table in Chrome or Edge.'})

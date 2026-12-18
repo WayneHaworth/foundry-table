@@ -180,6 +180,11 @@ export function lightTable(renderer,scene,camera,sun,rim,sky){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.stopPropagation();open(false);toggle.focus()}},true);
  return {
   lens:fx?.lensModel,
+  drawSight(eye){
+   const shade=uniforms.uShade.value;
+   uniforms.uShade.value=0;
+   try{renderer.render(scene,eye)}finally{uniforms.uShade.value=shade}
+  },
   bind(redraw){
    clock.bind(()=>{update();redraw()});
    wind.bind(redraw);

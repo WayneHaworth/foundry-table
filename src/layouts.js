@@ -1,22 +1,23 @@
+export function overlaps(p,q,gap){
+  const x=p.x-q.x,z=p.z-q.z,c=Math.abs(q.c*p.c+q.s*p.s),s=Math.abs(q.c*p.s-q.s*p.c);
+  return Math.abs(x*p.c-z*p.s)<p.u+q.u*c+q.v*s+gap&&Math.abs(z*p.c+x*p.s)<p.v+q.v*c+q.u*s+gap&&
+   Math.abs(x*q.c-z*q.s)<q.u+p.u*c+p.v*s+gap&&Math.abs(z*q.c+x*q.s)<q.v+p.v*c+p.u*s+gap
+ }
 // A plan is data only. No meshes, physics bodies or undo entries until it is used.
-export function makePlan(level,types,anchor,seed){
+export function makePlan(level,types,anchor,seed,size=36){
+ const half=size/2;
  const layoutSeed=seed;
  const random=(()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296));
  const range=(a,b)=>a+(b-a)*random();
- const plan={layoutSeed,density:level,detailSeed:layoutSeed,pieces:[],links:[],figures:[],dice:[]},blocked=[];
+ const plan={size,layoutSeed,density:level,detailSeed:layoutSeed,pieces:[],links:[],figures:[],dice:[]},blocked=[];
  let next=1;
  function footprint(o,w=types[o.kind][1],h=types[o.kind][2]){
   const c=Math.cos(o.a),s=Math.sin(o.a);
   return {x:o.x,z:o.z,u:w/2,v:h/2,c,s}
  }
  function inside(p){
-  return Math.abs(p.x)+Math.abs(p.c)*p.u+Math.abs(p.s)*p.v<17.83&&
-   Math.abs(p.z)+Math.abs(p.c)*p.v+Math.abs(p.s)*p.u<17.83
- }
- function overlaps(p,q,gap){
-  const x=p.x-q.x,z=p.z-q.z,c=Math.abs(q.c*p.c+q.s*p.s),s=Math.abs(q.c*p.s-q.s*p.c);
-  return Math.abs(x*p.c-z*p.s)<p.u+q.u*c+q.v*s+gap&&Math.abs(z*p.c+x*p.s)<p.v+q.v*c+q.u*s+gap&&
-   Math.abs(x*q.c-z*q.s)<q.u+p.u*c+p.v*s+gap&&Math.abs(z*q.c+x*q.s)<q.v+p.v*c+p.u*s+gap
+  return Math.abs(p.x)+Math.abs(p.c)*p.u+Math.abs(p.s)*p.v<half-.17&&
+   Math.abs(p.z)+Math.abs(p.c)*p.v+Math.abs(p.s)*p.u<half-.17
  }
  function add(kind,x,z,a){
   const o={id:next++,kind,x,z,a};
@@ -63,7 +64,7 @@ export function makePlan(level,types,anchor,seed){
  }
  assignLevels(plan,types,level,random,()=>next++);
  // Leave the near edge clear for two staggered ranks.
- blocked.push(footprint({x:0,z:14.15,a:0},7.2,3.7),footprint({x:0,z:-14.15,a:0},7.2,3.7));
+ blocked.push(footprint({x:0,z:half-3.85,a:0},7.2,3.7),footprint({x:0,z:3.85-half,a:0},7.2,3.7));
  for(const o of d?[d,c]:c?[c]:[a,b]){
   const x=o.x+Math.sin(o.a)*5,z=o.z+Math.cos(o.a)*5;
   const stair=footprint({kind:'stairs',x,z,a:o.a});
@@ -72,14 +73,14 @@ export function makePlan(level,types,anchor,seed){
  const zones=[[-13,-12],[13,-11],[-13,3],[1,1],[13,12],[-12,12],[0,-13],[14,-3],[.6,11],[-4,-.5],[1,-5],[-13,-3],[5,-14],[-7,-12],[12,1]];
  const kinds=['tank','tank','arch','wall','pipe','wall','arch','pipe','cargo','cargo','drums','drums','drums','cargo','drums'];
  const pick=list=>list[Math.floor(random()*list.length)];
- const count=5+Math.round(.28*level);
+ const count=5+Math.round(.28*level*size*size/1296);
  const gap=.68-level*.005;
  function scatter(kind,x,z,a){
   const p=footprint({kind,x,z,a});
   if(inside(p)&&!blocked.some(q=>overlaps(p,q,gap)))add(kind,x,z,a)
  }
  for(let j=0;j<zones.length&&plan.pieces.length<count;j++){
-  const [x,z]=zones[j];
+  const [x,z]=zones[j].map(v=>v*size/36);
   let kind=kinds[j];if(j>=3&&j<=8&&random()<.65)kind=pick(['cargo','pipe','wall','tank','arch']);
   const prior=plan.pieces.length;
   for(let k=0;k<30&&prior===plan.pieces.length;k++)
@@ -87,7 +88,7 @@ export function makePlan(level,types,anchor,seed){
  }
  for(let i=0;i<3000&&plan.pieces.length<count;i++){
   const kind=pick(i<400?['tank','arch','pipe','wall','cargo','drums']:['cargo','drums','wall']);
-  scatter(kind,range(-16.5,16.5),range(-16.5,16.5),range(-Math.PI,Math.PI))
+  scatter(kind,range(1.5-half,half-1.5),range(1.5-half,half-1.5),range(-Math.PI,Math.PI))
  }
  return plan
 }
@@ -141,12 +142,12 @@ function planPoint(plan,p){
 }
 
 function sketch(canvas,plan,types){
- const c=canvas.getContext('2d'),scale=canvas.width/36;
- c.setTransform(scale,0,0,scale,18*scale,18*scale);
- c.fillStyle='#252a2d';c.fillRect(-18,-18,36,36);
- c.strokeStyle='#756547';c.lineWidth=.11;c.strokeRect(-17.6,-17.6,35.2,35.2);
+ const c=canvas.getContext('2d'),scale=canvas.width/(plan.size||36),h=canvas.width/2;
+ c.setTransform(scale,0,0,scale,h,h);
+ c.fillStyle='#252a2d';c.fillRect(-h/scale,-h/scale,plan.size,plan.size);
+ c.strokeStyle='#756547';c.lineWidth=.11;c.strokeRect(.4-h/scale,.4-h/scale,plan.size-.8,plan.size-.8);
  c.beginPath();c.arc(0,0,3.3,0,Math.PI*2);c.stroke();
- for(const z of [-4.3,4.3]){c.beginPath();c.moveTo(-18,z);c.lineTo(18,z);c.stroke()}
+ for(const z of [-4.3,4.3]){c.beginPath();c.moveTo(-h/scale,z);c.lineTo(h/scale,z);c.stroke()}
  for(const o of plan.pieces){
   const [,w,h]=types[o.kind];c.save();c.translate(o.x,o.z);c.rotate(-o.a);
   c.beginPath();
@@ -185,11 +186,12 @@ export function planner(types,anchor,apply,active,redress){
   const map=active();
   $('boardDetails').hidden=!map?.pieces.some(o=>o.kind==='deck'||o.kind==='tower');
   if(!map)return;
+  if(next&&next.size!==(map.size||36))update();
   $('activeMap').textContent=Number.isInteger(map.layoutSeed)?'On table · '+digits(map.layoutSeed)+' / '+map.density+'%':'On table · Custom';
   details.value=digits(map.detailSeed??4197)
  }
  try{const v=localStorage.getItem(key);if(v!==null&&Number.isFinite(+v))slider.value=v}catch{}
- function build(){return makePlan(+slider.value,types,anchor,seed)}
+ function build(){return makePlan(+slider.value,types,anchor,seed,active()?.size)}
  function update(){
   next=build();
   if(document.activeElement!==field)field.value=digits(seed);
@@ -222,7 +224,7 @@ export function planner(types,anchor,apply,active,redress){
  slider.oninput=()=>{update();try{localStorage.setItem(key,slider.value)}catch{}};
  $('different').onclick=()=>{seed=fresh();update()};
  $('resetDensity').onclick=()=>{slider.value=50;slider.oninput()};
- $('useLayout').onclick=$('shuffle').onclick=()=>{open(false);apply(next);seed=fresh();update()};
+ $('useLayout').onclick=$('shuffle').onclick=()=>{open(false);if(next.size!==(active()?.size||36))update();apply(next);seed=fresh();update()};
  document.addEventListener('pointerdown',e=>{if(!$('layoutTools').contains(e.target))open(false)});
  document.addEventListener('keydown',e=>{
   if(!panel.hidden&&e.key==='Escape'){e.stopPropagation();open(false);toggle.focus()}

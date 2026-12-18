@@ -209,7 +209,7 @@ function leather(tex){
    }
   }
  }
- for(let k=0;k<91;k++)fault(random()*n,random()*n,random()*6.283,8+random()*37,.9+random()*2.35,true);
+ for(let k=0;k<91*(n/2048)**2;k++)fault(random()*n,random()*n,random()*6.283,8+random()*37,.9+random()*2.35,true);
  const fissures=c.getImageData(0,0,n,n).data;
  for(let i=0;i<count;i++){
   const k=i*4,f=fissures[k+3]/255,ink=Math.max(0,Math.min(1,(rgb[k+1]-114)*.014));
@@ -250,8 +250,34 @@ function leather(tex){
  normalMap.needsUpdate=true;
  return normalMap
 }
-export function matMaterial(tex){
+// Four independent strips of edge print. As the mat opens, more ticks are
+// revealed at the far end of each strip. The type stays at its original size.
+function edgePrint(width){
+ const canvas=document.createElement('canvas');
+ canvas.width=width;canvas.height=4*160;
+ const c=canvas.getContext('2d');
+ for(const name of ['WEST LOCK','PUMP HALL','INTAKE 03','SLUICE  /  07']){
+  c.fillStyle='#ded2b36a';c.fillRect(49,45.5,width,5);
+  c.beginPath();
+  for(let x=58;x<width;x+=21){c.moveTo(x,23);c.lineTo(x-7,37)}
+  c.strokeStyle='#d5ae63aa';c.lineWidth=8;c.stroke();
+  c.font='bold 46px Consolas';c.fillStyle='#d7ccb582';c.fillText(name,82,113);
+  c.translate(0,160)
+ }
+ const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;
+ return t
+}
+export function matMaterial(tex,density){
  const m=new T.MeshStandardMaterial({map:tex,color:0x9ca2a9,normalMap:leather(tex)});
+ const width=tex.image.width,edge={value:18*density},print=edgePrint(width);
+ m.userData.setMatHalf=h=>{
+  edge.value=h*density;
+  const span=2*edge.value/width,pad=(1-span)/2;
+  for(const t of [tex,m.normalMap]){
+   t.repeat.set(span,span);t.offset.set(pad,pad)
+  }
+ };
+ m.userData.setMatHalf(18);
  const control=document.getElementById('matGrain');
  function grain(){
   m.normalScale.setScalar(.85*control.value/100);
@@ -260,6 +286,41 @@ export function matMaterial(tex){
  control.addEventListener('input',grain);grain();
  m.onBeforeCompile=s=>{
   start(s,false);
+  s.uniforms.matExtent=edge;s.uniforms.edgeArt={value:print};
+  s.vertexShader=s.vertexShader.replace('localSpot=position;', 'localSpot=vec3((modelMatrix*vec4(position,1.)).xz,0.);');
+  s.fragmentShader=`
+   uniform float matExtent;
+   uniform sampler2D edgeArt;
+   vec4 rimInk(vec2 p,float row,vec2 footprint){
+    if(p.y>145.||p.x>2.*matExtent-47.)return vec4(0.);
+    vec2 scale=vec2(1./${width}.0,-1./640.);
+    vec2 uv=vec2(0.,1.)+(p+vec2(0.,row*160.))*scale;
+    return textureGrad(edgeArt,uv,vec2(footprint.x*scale.x,0.),vec2(0.,footprint.y*scale.y));
+   }
+  `+s.fragmentShader.replace('#include <map_fragment>',`
+   vec2 surfacePx=localSpot.xy*${density};
+   vec2 edgePx=matExtent-abs(surfacePx);
+   vec2 footprint=fwidth(surfacePx);
+   vec2 baseUv=vMapUv;
+   // Leave bare leather between the ends of the road paint and the outer rail.
+   if(edgePx.x<48. && abs(surfacePx.y)>190. && abs(surfacePx.y)<275.)
+    baseUv.y+=sign(surfacePx.y)*90./${width}.0;
+   vec3 baseInk=textureGrad(map,baseUv,dFdx(vMapUv),dFdy(vMapUv)).rgb;
+   if(min(edgePx.x,edgePx.y)<145.){
+    vec2 a=matExtent+surfacePx,b=matExtent-surfacePx;
+    vec4 ink=rimInk(a,3.,footprint)+rimInk(vec2(a.y,b.x),0.,footprint.yx)
+            +rimInk(b,1.,footprint)+rimInk(vec2(b.y,a.x),2.,footprint.yx);
+    baseInk=mix(baseInk,ink.rgb*(.74+2.5*baseInk.g),min(1.,ink.a));
+   }
+   // Opposing deployment edges stay 24 inches apart at either mat size.
+   vec2 aa=max(fwidth(localSpot.xy),vec2(.001));
+   float dist=abs(abs(localSpot.y)-12.);
+   float stroke=clamp((.052-dist)/aa.y+.5,0.,1.)*min(1.,.104/aa.y);
+   float dash=clamp((.32-abs(fract(localSpot.x+.5)-.5))/aa.x+.5,0.,1.);
+   float ends=smoothstep(48.,56.,edgePx.x);
+   baseInk=mix(baseInk,vec3(.78,.62,.36)*(.65+2.5*baseInk.g),.58*stroke*dash*ends);
+   diffuseColor.rgb*=baseInk;
+  `);
   s.fragmentShader=s.fragmentShader.replace('#include <lights_fragment_end>',`
    reflectedLight.directSpecular/=(1.+5.5*reflectedLight.directSpecular);
    #include <lights_fragment_end>`);

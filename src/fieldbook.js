@@ -10,7 +10,7 @@ const stands=[];
 const guardType=new FontFace('Cinzel','url(data:font/ttf;base64,__CINZEL__)',{weight:'400 900'});
 function loadType(){return guardType.load().then(font=>document.fonts.add(font)).catch(()=>{})}
 function setupStands(){
- const table=tabletop();scene.add(table);
+ const table=tabletop();oakTable=table;scene.add(table);
  const sw=$('oakSwitch'),setting='foundry.sluice.oak';
  try{sw.checked=localStorage.getItem(setting)!=='off'}catch{}
  const toggle=()=>{table.visible=sw.checked;redraw();try{localStorage.setItem(setting,sw.checked?'on':'off')}catch{}};
@@ -94,7 +94,7 @@ function focusLocated(){
 function showStand(team){
  if(!layout||drag)return;
  setTool();closeBook();
- theta=team.side?pi:0;tilt=1.02;focus.set(0,.1,team.side?-21.2:21.2);
+ theta=team.side?pi:0;tilt=1.02;focus.set(0,.1,(team.side?-1:1)*(boardHalf()+3.2));
  zoom=Math.min(4.2,Math.max(21*canvas.clientWidth/canvas.clientHeight,28)/20.2)*lensScale(camera);
  frame()
 }
@@ -188,6 +188,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(!hit)return;
  const other=pick(true),floor=rc.intersectObject(mat)[0];
  if((other&&other.distance<hit.distance)||(floor&&floor.distance<hit.distance))return;
+ if(hit.object===dialWheel){e.stopImmediatePropagation();roundStep(layout.round===4?-3:1);return}
  const stand=stands.find(s=>s.group===hit.object.parent||s.group===hit.object.parent.parent);
  const {x,z}=stand.group.worldToLocal(hit.point.clone());
  if(stand.trayDice.includes(hit.object)){e.stopImmediatePropagation();takeDie(stand,e);return}

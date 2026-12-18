@@ -18,42 +18,41 @@ sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);Object.assign(sun.shadow.c
 const sky=new T.HemisphereLight(0xdce9ff,0xab8276,.54),rim=new T.DirectionalLight(0x96c9fc,1.44);rim.position.set(8,10,-12);scene.add(sun,sky,rim);
 const lights=lightTable(render,scene,camera,sun,rim,sky);
 let seed=1273;function rnd(){return (seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296}
-const map=(n,painter)=>{let c=document.createElement('canvas');c.width=c.height=n;painter(c.getContext('2d',{willReadFrequently:n===2048}),n);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
-const floorTex=map(2048,(c,N)=>{
+const map=(n,painter)=>{let c=document.createElement('canvas');c.width=c.height=n;painter(c.getContext('2d',{willReadFrequently:n>=2048}),n);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t};
+// One continuous surface for both sizes. Leave a margin for texture filtering
+// and use whole 128px cells for the coarsest octave of the leather relief.
+const matDensity=2048/36,matPixels=2816;
+const floorTex=map(matPixels,(c,N)=>{
+ const area=(N/2048)**2;
  c.fillStyle='#575856';c.fillRect(0,0,N,N);
  function line(x,y,u,v,width,col){c.strokeStyle=col;c.lineWidth=width;c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
- for(let i=0;i<1150;i++){
+ for(let i=0;i<1150*area;i++){
   const x=N*rnd(),y=N*rnd(),sz=15+rnd()*230;let g=c.createRadialGradient(x,y,0,x,y,sz);
   g.addColorStop(0,['#1914152a','#cc945f16','#10192321','#e2e6eb0e'][i%4]);g.addColorStop(1,'#39363300');c.fillStyle=g;c.fillRect(x-sz,y-sz,2*sz,2*sz)
  }
- for(let i=0;i<70;i++){
+ for(let i=0;i<70*area;i++){
   let x=rnd()*N,y=rnd()*N,dir=rnd()*6.28;
   for(let j=0;j<17;j++){dir+=rnd()*1.5-.75;let u=x+Math.cos(dir)*rnd()*18,v=y+Math.sin(dir)*rnd()*18;line(x,y,u,v,rnd()*3,'#1d1a19a1');x=u;y=v}
  }
- for(let i=0;i<4200;i++){
+ for(let i=0;i<4200*area;i++){
   const x=rnd()*N,y=rnd()*N;
   line(x,y,x+(rnd()-.5)*95,y+(rnd()-.5)*67,.5+rnd()*2,'#f3ecdf16')
  }
  c.save();c.translate(N/2,N/2);
  for(let j of [-1,1]){
-  line(49-N/2,245*j,N/2-49,245*j,8,'#e5c88c92');line(49-N/2,261*j,N/2-49,261*j,3,'#ecdab689');
-  for(let x=-950;x<940;x+=115)line(x,207*j,x+60,207*j,6,'#e8e1d561')
+  line(-N/2,245*j,N/2,245*j,8,'#e5c88c92');line(-N/2,261*j,N/2,261*j,3,'#ecdab689');
+  for(let x=-950-4*115;x<N/2;x+=115)line(x,207*j,x+60,207*j,6,'#e8e1d561')
  }
  for(const r of [89,185,201]){c.beginPath();c.arc(0,0,r,0,pi*2);c.strokeStyle='#edc17f80';c.lineWidth=r===185?12:3;c.stroke()}
  c.font='bold 110px Arial';c.textAlign='center';c.fillStyle='#e1dbbf98';c.fillText('07',0,38);
  c.font='bold 58px Arial';c.fillText('CAUTION    //    CLEARWAY',-610,-280);c.restore();
- for(let j=0;j<4;j++){
-  c.translate(N,0);c.rotate(pi/2);line(49,48,N-49,48,5,'#ded2b36a');
-  for(let x=58;x<N-47;x+=21)line(x,23,x-7,37,8,'#d5ae63aa');
-  c.font='bold 46px Consolas';c.fillStyle='#d7ccb582';c.textAlign='left';c.fillText(['WEST LOCK','PUMP HALL','INTAKE 03','SLUICE  /  07'][j],82,113)
- }
  const pix=c.getImageData(0,0,N,N),d=pix.data;
  for(let i=0;i<d.length;i+=4){let l=(rnd()-.5)*38+(rnd()>.973?rnd()*61-46:0);for(let j=0;j<3;j++)d[i+j]+=l}
  c.putImageData(pix,0,0);
- for(let i=0;i<16000;i++){c.fillStyle=i%2?'#29262467':'#72736c71';c.fillRect(rnd()*N,rnd()*N,rnd()*6,rnd()*4)}
+ for(let i=0;i<16000*area;i++){c.fillStyle=i%2?'#29262467':'#72736c71';c.fillRect(rnd()*N,rnd()*N,rnd()*6,rnd()*4)}
 });
 import {finishStock,terrainMetal,matMaterial} from './finish.js';
-const mat=new T.Mesh(new T.PlaneGeometry(36,36),matMaterial(floorTex));mat.rotation.x=-pi/2;mat.receiveShadow=true;scene.add(mat);
+const mat=new T.Mesh(new T.PlaneGeometry(36,36),matMaterial(floorTex,matDensity));mat.rotation.x=-pi/2;mat.receiveShadow=true;scene.add(mat);
 const plinth=new T.Mesh(new RoundedBoxGeometry(36.1,.46,36.1,2,.09),new T.MeshStandardMaterial({color:0x282421}));plinth.position.y=-.242;scene.add(plinth);
 // Shared programs and geometry with stable per-piece offsets into the wear volume.
 const metals=Array.from({length:31},(_,i)=>terrainMetal(i));
@@ -265,7 +264,7 @@ function adopt(plan){
  for(const o of plan.pieces)o.id+=step;
  for(const l of plan.links){l.id+=step;l.p.id+=step;l.q.id+=step}
  serial+=plan.pieces.length+plan.links.length;
- layout=plan
+ plan.size=layout?.size??36;layout=plan
 }
 function generate(){adopt(layouts.initial())}
 function anchor(o,point){
@@ -451,7 +450,7 @@ function restore(data,check=false){
  if(data.layoutSeed!==undefined&&(!Number.isInteger(data.density)||data.density<0||data.density>100))throw Error();
  if(!Array.isArray(data.pieces)||!Array.isArray(data.links)||data.pieces.length>350||data.links.length>200)throw Error();
  const ids=new Set();
- for(let o of data.pieces){if(o.detailKey!==undefined&&!Number.isSafeInteger(o.detailKey))throw Error();if(o.floors!==undefined&&(!isDeck(o)||!Number.isInteger(o.floors)||o.floors<1||o.floors>4))throw Error();if(!Object.hasOwn(types,o.kind)||!Number.isSafeInteger(o.id)||ids.has(o.id)||![o.x,o.z,o.a].every(Number.isFinite)||Math.max(Math.abs(o.x),Math.abs(o.z))>18)throw Error();ids.add(o.id)}
+ for(let o of data.pieces){if(o.detailKey!==undefined&&!Number.isSafeInteger(o.detailKey))throw Error();if(o.floors!==undefined&&(!isDeck(o)||!Number.isInteger(o.floors)||o.floors<1||o.floors>4))throw Error();if(!Object.hasOwn(types,o.kind)||!Number.isSafeInteger(o.id)||ids.has(o.id)||![o.x,o.z,o.a].every(Number.isFinite)||Math.max(Math.abs(o.x),Math.abs(o.z))>boardHalf(data))throw Error();ids.add(o.id)}
  for(let l of data.links){
   if(!Number.isSafeInteger(l.id)||ids.has(l.id)||l.p.id===l.q.id)throw Error();ids.add(l.id);
   for(let p of [l.p,l.q])if(!validLevel(data.pieces.find(o=>o.id===p.id),p.floor)||![p.x,p.z].every(Number.isFinite)||Math.abs(p.x)>3.01||Math.abs(p.z)>2.51)throw Error()
@@ -459,8 +458,8 @@ function restore(data,check=false){
  if(data.terrainLocked!==undefined&&typeof data.terrainLocked!=='boolean')throw Error();
  if(data.activated!==undefined&&(!Array.isArray(data.activated)||data.activated.length>10||
     data.activated.some(name=>!teams.some(team=>team.units.some(([unit])=>name===unit)))))throw Error();
- validateChalk(data);validateFigures(data,ids);validateDice(data);if(check)return;
- serial=Math.max(0,...ids)+1;layout=data;restoreTicks()
+ validateKit(data);validateChalk(data);validateFigures(data,ids);validateDice(data);if(check)return;
+ serial=Math.max(0,...ids)+1;layout=data;restoreTicks();fitBoard()
 
 }
 let theta=.43,tilt=.714,zoom=1,focus=new V(0,1.45,0);
@@ -529,6 +528,7 @@ const cue=new T.Group(),pointerDot=new T.Mesh(new T.SphereGeometry(.085,16,12),n
 pointerDot.renderOrder=5;scene.add(cue,pointerDot);
 const side=document.querySelector('aside'),hint=$('note');
 function sync(){
+ closeSight();syncKit();
  syncChalk(layout);lockControls();syncCounters();syncDice();syncPawns();refreshStands();$('focus').hidden=selected?.kind!=='mini';$('stand').hidden=!tipped(selected);
  cue.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}});cue.clear();side.hidden=!selected;
  if(selected){
@@ -559,7 +559,7 @@ function sync(){
  }
  $('undo').disabled=!canUndo();
  hint.classList.toggle('active',!!deploying||!!incoming||blocked);
- hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':(layout.terrainLocked?'Terrain locked':'Drag scenery')+'   ·   Right drag to orbit   ·   Middle drag / WASD to pan   ·   Ctrl + left drag to measure   ·   Wheel to zoom';
+ hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus   ·   Hold H for sight':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':(layout.terrainLocked?'Terrain locked':'Drag scenery')+'   ·   Right drag to orbit   ·   Middle drag / WASD to pan   ·   Ctrl + left drag to measure   ·   Wheel to zoom';
  redraw()
 }
 const ghostMat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false});
@@ -577,13 +577,14 @@ function setTool(k=''){
  terrainDrawer(false);
  endLookup();
  ++loading;incoming=null;deploying=null;blocked=false;hideCase();
- tool=k;selected=null;start=null;pointerDot.visible=false;ruler.set(null);
+ placingObjective=false;tool=k;selected=null;start=null;pointerDot.visible=false;ruler.set(null);
  if(ghost)scene.remove(ghost);ghost=null;
  for(let el of document.querySelectorAll('#bridge,#measure,#shelf button'))el.classList.toggle('on',!!k&&(el.dataset.kind||el.id)===k);
  if(types[k]){ghost=new T.Mesh(forms[k],ghostMat);scene.add(ghost);ghost.visible=false}
  sync()
 }
 function moveSelected(){
+ syncKit();
  if(!selected?.kind)return;
  if(selected.kind==='mini'){sync();return}
  forgetSupport(selected.id);
@@ -603,6 +604,7 @@ function showDistance(a,p){
  ruler.set(a,p);redraw()
 }
 function updatePreview(e){
+ if(placingObjective){previewObjective(e);return}
  if(incoming){incoming.pointer=e;canvas.style.cursor='progress';return}
  if(deploying){
   const s=surface(e,deploying.asset);if(s)relocate(deploying,s);
@@ -611,7 +613,7 @@ function updatePreview(e){
   canvas.style.cursor=s&&!blocked?'grabbing':'not-allowed';syncPawns();redraw();return
  }
  const f=ray(e),hit=pick(),o=hit?.object.userData.entry;
- if(ghost){ghost.visible=!!f&&Math.max(Math.abs(f.x),Math.abs(f.z))<=18;if(f)ghost.position.copy(f)}
+ if(ghost){ghost.visible=!!f&&Math.max(Math.abs(f.x),Math.abs(f.z))<=boardHalf();if(f)ghost.position.copy(f)}
  if(tool==='bridge'||tool==='measure'){
   const p=tool==='bridge'?(isDeck(o)?end(anchor(o,hit.point)):null):hit?.point||f;
   if(start)showDistance(tool==='bridge'?end(start):start,p);
@@ -620,11 +622,13 @@ function updatePreview(e){
  canvas.style.cursor=tool==='dice'||hit?.object.userData.die!==undefined?'grab':tool?'crosshair':(o&&(!layout.terrainLocked||o.kind==='mini'))||sheetHit()?'grab':'default';
  if(ghost||tool==='measure'||tool==='bridge')redraw()
 }
-const clamp=x=>Math.min(17.95,Math.max(-17.95,x));
+const clamp=x=>limit(x,boardHalf()-.05);
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onauxclick=e=>{if(e.button===1)e.preventDefault()};
-window.addEventListener('blur',()=>{if(['ruler','carry'].includes(drag?.action))finishDrag()});
+window.addEventListener('blur',()=>{if(['ruler','carry','objective'].includes(drag?.action))finishDrag()});
 canvas.onpointerdown=e=>{
+ if(boardMotion)return;
+ if(sighting){closeSight();return}
  if(drag)return;
  hideCase();canvas.setPointerCapture(e.pointerId);
  const f=ray(e),hit=pick(true),o=hit?.object.userData.entry;
@@ -645,6 +649,7 @@ canvas.onpointerdown=e=>{
   }
   return
  }
+ if(kitPress(e,hit))return;
  if(incoming){incoming.drop=e;hint.textContent='Placing miniature…';return}
  if(deploying){const target=surface(e,deploying.asset);if(target)place(target);else hint.textContent='Click inside the board to place the miniature   ·   Esc cancels';return}
  if(tool==='dice'||(!tool&&hit?.object.userData.die!==undefined)){beginThrow(e,hit?.object.userData.die);return}
@@ -661,7 +666,7 @@ canvas.onpointerdown=e=>{
   remember();const l={id:serial++,p:start,q:p};layout.links.push(l);setTool();selected=l;renewBridges();sync();storeMap();return
  }
  if(ghost){
-  if(!f||Math.max(Math.abs(f.x),Math.abs(f.z))>18)return;
+  if(!f||Math.max(Math.abs(f.x),Math.abs(f.z))>boardHalf())return;
   remember();let n=add(tool,f.x,f.z,ghost.rotation.y);setTool();selected=n;recollect();storeMap();return
  }
  if(layout.terrainLocked&&o&&o.kind!=='mini'){selected=null;sync();return}
@@ -671,6 +676,8 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
  hoverPoint=e;
+ if(drag?.action==='objective'){kitMove(e);return}
+ if(sighting){aimSight(e);return}
  if(drag?.action==='ruler'){
   if(e.pointerId!==drag.pointer)return;
   if(!(e.buttons&1)){finishDrag();return}
@@ -710,6 +717,7 @@ canvas.onpointermove=e=>{
 function finishDrag(e){
  if(drag?.action==='ruler'&&e&&e.pointerId!==drag.pointer)return;
  const d=drag;drag=null;
+ if(d?.action==='objective'){kitDrop(d,e);return}
  if(d?.action==='ruler'){
   showDistance(null,null);
   canvas.style.cursor=tool?'crosshair':'grab';
@@ -737,7 +745,7 @@ function finishDrag(e){
  redraw()
 }
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=finishDrag;
-canvas.onpointerleave=()=>{hoverPoint=null;if(deploying){deploying.site=null;blocked=false;sync()}if(ghost){ghost.visible=false;redraw()}};
+canvas.onpointerleave=()=>{hoverPoint=null;if(placingObjective){syncKit();redraw()}if(deploying){deploying.site=null;blocked=false;sync()}if(ghost){ghost.visible=false;redraw()}};
 function spin(v){
  if(drag)return;
  if(deploying){deploying.a+=v;blocked=!!deploying.site&&!roomFor(deploying);sync();return}
@@ -803,6 +811,7 @@ floorSlider.oninput=()=>{
  o.floors=wanted;
  for(const l of layout.links){clampFloor(l.p);clampFloor(l.q)}
  for(const f of onDeck)clampFloor(f.site);
+ for(const item of layout.objectives||[])if(item.site.type==='deck')clampFloor(item.site);
  if(standing.some(f=>!roomFor(f))){
   for(const [site,floor] of shifted)site.floor=floor;
   o.floors=previous;floorSlider.value=previous;
@@ -826,6 +835,7 @@ $('remove').onclick=()=>{
  }
  layout.figures=layout.figures.filter(o=>o.id!==id);
  const removed=new Set([id,...layout.links.filter(l=>l.p.id===id||l.q.id===id).map(l=>l.id)]);
+ for(const item of layout.objectives||[])if(removed.has(item.site.id))item.site=ground(pose(item.site).p);
  for(const o of layout.figures)if(removed.has(o.site.id))relocate(o,ground(pose(o.site).p));
  layout.pieces=layout.pieces.filter(o=>o.id!==id);
  layout.links=layout.links.filter(l=>l.id!==id&&l.p.id!==id&&l.q.id!==id);selected=null;recollect();resettleDice();storeMap()
@@ -839,22 +849,23 @@ $('copy').onclick=()=>{
  recollect();storeMap()
 };
 $('top').onclick=()=>{
- const flat=tilt>1.56;theta=flat?.43:0;tilt=flat?.714:pi/2-.001;focus.set(0,flat?1.45:0,0);zoom=flat?1:.69;
+ const flat=tilt>1.56;theta=flat?.43:0;tilt=flat?.714:pi/2-.001;focus.set(0,flat?1.45:0,0);zoom=(flat?1:.69)*18/boardHalf();
  frame()
 };
 for(let k of ['measure','bridge'])$(k).onclick=()=>setTool(tool===k?'':k);
 const layouts=planner(types,anchor,plan=>{
  if(layout.terrainLocked||drag)return;
- remember();const {figures:team,activated}=layout;
+ remember();const {figures:team,activated,round,objectives}=layout;
+ for(const item of objectives||[])item.site=ground(pose(item.site).p);
  for(const o of team)relocate(o,ground(pose(o.site).p));
  adopt(plan);
- layout.figures=team;layout.activated=activated;
+ Object.assign(layout,{figures:team,activated,round,objectives});
  setTool();recollect();storeMap();resumeCase()
 },()=>layout,seed=>{
  if(!layout||layout.terrainLocked||drag||seed===(layout.detailSeed??4197))return;
  remember();layout.detailSeed=seed;dressTable();redraw();storeMap()
 });
-$('clear').onclick=()=>{if(layout.terrainLocked||drag)return;remember();layout={pieces:[],links:[],figures:[],dice:[]};restoreTicks();setTool();recollect();storeMap()};
+$('clear').onclick=()=>{if(layout.terrainLocked||drag)return;remember();layout={size:layout.size,pieces:[],links:[],figures:[],dice:[]};restoreTicks();setTool();recollect();storeMap()};
 $('undo').onclick=()=>{
  if(!canUndo()||drag)return;
  const previous=JSON.parse(history.pop());
@@ -951,7 +962,7 @@ $('watch').onclick=async()=>{
    piece(4,'arch',-.47,-1.5,.015),piece(5,'tank',10.8,-9.1,.09),piece(6,'wall',-12.7,.55,-.035),piece(7,'wall',4.1,-10.1,.21)];
   const links=[{id:8,p:{id:1,x:0,z:-2.5},q:{id:3,x:0,z:2.5}}];
   const figures=bothForces(9,11.4);
-  remember();restore({pieces,links,figures,dice:[]});setTool();recollect();storeMap();
+  remember();restore({size:layout.size,pieces,links,figures,dice:[]});setTool();recollect();storeMap();
   showcase()
  }catch(err){console.error(err);hint.textContent='Could not open Furnace Watch.'}
 };
@@ -959,8 +970,9 @@ $('watch').onclick=async()=>{
 window.onkeydown=e=>{
  if(e.target.matches?.('#layoutSeed,#detailSeed'))return;
  if(e.key==='Alt'&&(deploying||drag?.action==='carry'))e.preventDefault();
- if(drag){if(e.key==='Escape'&&['carry','throw','tray','deploy','ruler'].includes(drag.action))finishDrag();return}
+ if(drag){if(e.key==='Escape'&&['objective','carry','throw','tray','deploy','ruler'].includes(drag.action))finishDrag();return}
  let k=e.key.toLowerCase();
+ if(k==='escape'&&!$('kitPanel').hidden){kitPanel(false);return}
  if(k==='escape'&&!$('shelf').hidden){terrainDrawer(false);$('terrainTab').focus();return}
  if(k==='m'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){togglePhoto();return}
  if(k==='v'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){showcase();return}

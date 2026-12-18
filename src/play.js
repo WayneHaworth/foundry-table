@@ -92,7 +92,7 @@ function chipFace(value){
 function syncChips(obj,o){
  const roster=rosterByAsset.get(o.asset);
  const badge=roster&&used.has(roster.unit)?(roster.team.side?'crew':'guard'):null;
- const values=[o.wounds,badge].filter(Boolean);
+ const values=[o.wounds,badge,kitModels&&o.shaken&&'Shaken',kitModels&&o.fatigued&&'Fatigued'].filter(Boolean);
  if(!values.length&&!obj.chips)return;
  if(!obj.chips){obj.chips=new T.Group();obj.g.add(obj.chips)}
  const rack=obj.chips;
@@ -102,8 +102,12 @@ function syncChips(obj,o){
   rack.userData.key=values.join('-');
   rack.clear();
   values.forEach((value,i)=>{
+   const x=(i-(values.length-1)/2)*.555;
+   if(value==='Shaken'||value==='Fatigued'){
+    const token=kitModels[value].clone();token.scale.setScalar(.57);token.position.set(x,.105,obj.asset.r+.19);token.rotation.x=.46;rack.add(token);return
+   }
    const chip=new T.Mesh(chipGeo,[chipEdge,chipFace(value),chipEdge]);
-   chip.rotation.x=.49;chip.position.set(values.length===2?(i?.28:-.28):0,.16,obj.asset.r+.13);
+   chip.rotation.x=.49;chip.position.set(x,.16,obj.asset.r+.13);
    rack.add(chip)
   })
  }
@@ -124,6 +128,7 @@ function syncCounters(){
  $('counters').hidden=!o;
  if(!o)return;
  const roster=rosterByAsset.get(o.asset);
+ for(const state of ['shaken','fatigued'])$(state).setAttribute('aria-pressed',String(!!o[state]));
  const count=o.wounds||0;
  $('wounds').textContent=count+(roster?' / '+roster.tough:'');
  $('woundLess').disabled=count===0;
@@ -213,7 +218,69 @@ function playShortcut(e,k){
  }
  if(k==='l'&&!e.repeat){lockTerrain();return true}
  if(selected?.kind!=='mini')return false;
+ if(k==='h'){if(!e.repeat)openSight();return true}
  if(k==='x'&&!e.repeat){$('activation').click();return true}
  if(k==='+'||k==='='||k==='-'){wound(k==='-'?-1:1);return true}
  return false
 }
+
+import {sightPreview} from './sight.js';
+let sighting=null,inspectShot;
+const sightBeam=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),
+ new T.LineBasicMaterial({transparent:true,opacity:.88,depthWrite:false}));
+const hiddenBeam=new T.Line(sightBeam.geometry,new T.LineDashedMaterial({
+ transparent:true,opacity:.42,depthTest:false,depthWrite:false,dashSize:.11,gapSize:.12
+}));
+sightBeam.add(hiddenBeam);sightBeam.visible=false;scene.add(sightBeam);
+function closeSight(){
+ if(!sighting)return;
+ sightBeam.visible=false;
+ sighting=null;$('scope').hidden=true;canvas.style.cursor='';
+ redraw()
+}
+function openSight(){
+ if(sighting||tipped(selected))return;
+ sighting={source:selected};
+ canvas.style.cursor='crosshair';
+ $('scope').hidden=false;
+ aimSight(hoverPoint)
+}
+function aimSight(e){
+ const {source}=sighting;
+ $('scope').style.left=e&&e.clientX<Math.min(445,innerWidth*.42)?'45vw':'18px';
+ const unit=rosterByAsset.get(source.asset)?.unit;
+ const ignored=[],others=[];
+ for(const obj of pawns.values()){
+  const f=obj.mini.userData.entry;
+  if(f===source||unit&&unit===rosterByAsset.get(f.asset)?.unit)ignored.push(obj.g);
+  else others.push(obj)
+ }
+ if(e)ray(e);
+ const dest=e&&rc.intersectObjects(others.map(o=>o.proxy),false)[0]?.object.userData.entry;
+ if(sighting.dest===dest&&sighting.ready)return;
+ sighting.dest=dest;sighting.ready=true;
+ sightBeam.visible=false;redraw();
+ const photo=$('sightPhoto'),result=$('sightResult');
+ photo.hidden=!dest;
+ $('sightTitle').textContent=assets.get(source.asset).name+'  /  '+(dest?assets.get(dest.asset).name:'Line of sight');
+ result.style.color='#edbd76';
+ result.textContent='Hover over a figure';
+ if(!dest)return;
+ const shooter=pawns.get(source.id),target=pawns.get(dest.id);
+ // The GLBs have no rig or eye sockets. Estimate eye height per sculpt.
+ const height={'Sergeant':.85,'Stack Jumper I':.7,'Stack Jumper II':.7,'Foreman':.78};
+ const from=shooter.g.localToWorld(new V(0,shooter.asset.h*(height[shooter.asset.name]??.88),0));
+ const to=target.g.localToWorld(new V(0,target.asset.h*.53,0));
+ const obstacles=[mat,...sceneryTargets(),...others.filter(o=>o!==target).map(o=>o.proxy)];
+ inspectShot??=sightPreview(render,lights.drawSight,photo);
+ const fraction=inspectShot(from,to,target,obstacles,[...ignored,cue,...[...pawns.values()].flatMap(o=>[o.ring,o.chips].filter(Boolean))]);
+ const [label,tint]=fraction===null?['Check view','#edbd76']:fraction===0?['Blocked','#ff937c']:fraction<.5?['Likely cover','#ffc46c']:fraction<.80?['Partial sight','#ffda93']:['Clear','#91dfbc'];
+ result.style.color=tint;result.textContent=label;
+ sightBeam.geometry.setFromPoints([from,to]);sightBeam.geometry.computeBoundingSphere();
+ hiddenBeam.computeLineDistances();
+ hiddenBeam.material.color.set(tint);sightBeam.material.color.set(tint);
+ sightBeam.visible=true
+}
+window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='h')closeSight()});
+window.addEventListener('blur',closeSight);
+canvas.addEventListener('pointerleave',closeSight);

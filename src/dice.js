@@ -243,7 +243,7 @@ function moveDie(e,d){
   }
   p.addScaledVector(n,h+.002);
   const hits=(shape,pos,q)=>(d.shape.contactShape(p,d.q,shape,pos,q,0)?.distance??0)<-.004;
-  d.ok=Math.max(Math.abs(p.x),Math.abs(p.z))<17.6&&!scenery().some(s=>!(s.ground&&s.p.y<0)&&s.p.distanceTo(p)<s.size+.72&&hits(s.shape,s.p,s.q))
+  d.ok=Math.max(Math.abs(p.x),Math.abs(p.z))<boardHalf()-.4&&!scenery().some(s=>!(s.ground&&s.p.y<0)&&s.p.distanceTo(p)<s.size+.72&&hits(s.shape,s.p,s.q))
     &&!layout.dice.some((other,i)=>i!==d.id&&hits(d.shape,new V().fromArray(other.p),new Q().fromArray(other.q)))
     &&!layout.figures.some(f=>{
      const a=assets.get(f.asset);if(!a)return false;
@@ -264,7 +264,7 @@ function swingDice(e){
  let centre=rc.ray.intersectPlane(new T.Plane(up,-height),new V())||floor||focus.clone();
  if(!Number.isFinite(centre.x)||centre.distanceTo(focus)>55)centre=focus.clone();
  const extent=d.parts.length===1 ? .74 : 2.99;
- centre.x=limit(centre.x,18-extent);centre.z=limit(centre.z,18-extent);centre.y=Math.max(2.15,centre.y);
+ centre.x=limit(centre.x,boardHalf()-extent);centre.z=limit(centre.z,boardHalf()-extent);centre.y=Math.max(2.15,centre.y);
  positionCluster(d,centre,t,extent);
  d.samples.push({t,x:e.clientX,y:e.clientY});
  while(d.samples.length>2&&d.samples[1].t<t-98)d.samples.shift();
@@ -371,7 +371,7 @@ function throwTray(side){
  layout.dice=Array.from({length:handful},()=>({p:[0,0,0],q:[0,0,0,1]}));
  const parts=diceCluster(layout.dice.map((_,i)=>i),side?pi:0);
  const d={parts,before,object:new R.Ball(.704),start:0};
- positionCluster(d,new V(sign*12.6,2.7,sign*14.8),0,3);
+ positionCluster(d,new V(sign*12.6,2.7,sign*(boardHalf()-3.2)),0,3);
  launchCluster(d,new V(-sign*(13+Math.random()*4),0,-sign*(12+Math.random()*4)))
 }
 

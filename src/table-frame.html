@@ -17,6 +17,9 @@ canvas{display:block;touch-action:none}#space{flex:1}#table{filter:drop-shadow(0
 #casePanel strong{font-size:17px;font-weight:600}#casePanel p{font-size:13px;color:#c6c5bd;line-height:1.55}#caseClose{float:right;padding:0 7px;background:none;border:0;font-size:18px}
 #minis{display:flex;align-items:center;gap:7px;color:#f9c77c;border-color:#856641}#minis.on{color:#151718;background:#edb663}#minis svg{width:16px;height:18px;fill:currentColor}
 #import,#focus{width:100%}
+#scope{position:absolute;left:18px;top:132px;z-index:5;width:min(420px,40vw);background:#15191bf7;border:1px solid #927342;border-radius:8px;overflow:hidden;box-shadow:0 12px 36px #0007;pointer-events:none}
+#scope div{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;gap:9px;font-size:14px}
+#sightPhoto{width:100%;transform:scaleY(-1);background:#20282d}
 #casePanel{width:min(332px,94vw)}
 #casePanel .included{display:flex;align-items:center;gap:8px;margin:15px 0 10px;padding:10px 12px 10px 0;border-radius:7px;background:radial-gradient(ellipse at 18% 30%,#464640,#25292a 72%);border:1px solid #504d43}
 .officers{display:grid;grid-template-columns:1fr 1fr;gap:8px}.officers button{background:radial-gradient(ellipse at 44% 23%,#464640,#25292a 80%);display:flex;align-items:center;flex-direction:column;gap:6px;padding:7px 3px 10px;color:#ffd082;font-size:13px;border-color:#504d43}.officers button:hover{border-color:#f4bd65;background:#383b39}.officers img{display:block;width:100%;max-width:114px;height:min(110px,14vh);object-fit:contain;pointer-events:none}.included img{width:43%;height:auto;pointer-events:none}
@@ -225,9 +228,20 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 #chalkPanel small{color:#c6c1b4}
 #resetChalk{color:#efbd70;padding:4px 8px;font-size:12px}
 @media(max-width:900px){#chalkPanel{position:fixed;top:98px;right:10px}}
+
+#boardSwitch,#kitOpen{white-space:nowrap;background:#191c1ef5;border-radius:6px 6px 0 0;border-bottom:0;color:#f4c882;margin-right:5px;font-size:13px}
+#kitPanel{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);width:290px;z-index:5;padding:12px 16px;background:#191c1efa;border:1px solid #565650;border-radius:9px;box-shadow:0 12px 25px #0006}
+body.viewing #kitPanel{display:none}
+#kitPanel div,#states{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
+#kitPanel button,#states button{padding:6px 10px;font-size:13px}
+#claims button:first-child,#states button{flex:1}
+#addObjective{width:100%;color:#161719;background:#edb663}
+#scoreKit{font-size:13px;padding:8px 0;border-top:1px solid #434444}
+#kitOpen[aria-expanded=true],#states button[aria-pressed=true],#boardSwitch:hover,#kitOpen:hover{background:#443221;border-color:#be8b4e;color:#ffd188}
+#claims [data-owner="1"]{background:#13577a}#claims [data-owner="2"]{background:#873825}
 </style>
 <header><div class=brand><svg viewBox="0 0 32 32" fill="none" stroke="#edb663" stroke-width="2"><path d="M2 10 16 3 30 10 16 17Z" fill="#edb66333"/><path d="M2 16 16 23 30 16M2 22 16 29 30 22"/></svg>FOUNDRY</div>
-<strong> Sluice Works <small>36 × 36 in &nbsp; / &nbsp; tabletop</small></strong><div id=space></div>
+<strong> Sluice Works <small><span id=boardLabel>36 × 36 in</span> &nbsp; / &nbsp; tabletop</small></strong><div id=space></div>
 <button id=diceTool title="Pick up dice (G)" aria-controls=dicePanel aria-expanded=false><svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor"><rect x="1.5" y="1.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="6" cy="6" r="1.55"/><circle cx="14" cy="14" r="1.55"/><circle cx="14" cy="6" r="1.55"/><circle cx="6" cy="14" r="1.55"/><circle cx="10" cy="10" r="1.55"/></svg>Dice</button><button id=minis aria-controls=casePanel aria-expanded=false><svg viewBox="0 0 20 22"><path d="M6 5a4 4 0 1 1 8 0 4 4 0 1 1-8 0M3 10h14v3h-2l2 4H3l2-4H3zM1 18h18v3H1z"/></svg>Miniatures</button><div id=lens><button id=fovButton title="Field of view and camera bookmarks" aria-controls=fovPanel aria-expanded=false>FOV <span id=fovValue>26°</span></button><div id=fovPanel hidden><label for=fov>Field of view</label><button id=resetFov>Reset</button><input type=range min=15 max=70 step=1 value=26 id=fov><div class=ends><span>15°</span><span>70°</span></div>
 <section id=views><b>Camera bookmarks</b><div id=viewSlots></div><small>Shift + 1–3 saves a view. Press 1–3 to return.</small></section></div></div><button id=clockToggle title="Furnace Clock (T)" aria-label="Furnace Clock" aria-keyshortcuts="T" aria-controls=furnace aria-expanded=false><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path id=hourNeedle d="M12 12V8"/><path id=minuteNeedle d="M12 12V5.5"/><circle cx="12" cy="12" r=".65"/></svg></button><div id=lights><button id=lightToggle title="Table lighting" aria-label="Table lighting" aria-expanded=false aria-controls=lightPanel><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/></svg></button>
 <div id=lightPanel hidden><div class=dRow><b>Table lighting</b><button id=resetLight>Reset</button></div>
@@ -322,6 +336,7 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 <button id=evening>Return to 18:00</button><small>Drag to set the time and pause. Press T to show or hide the clock in any view.</small>
 </div></section>
 <div id=note role=status></div><canvas id=dist role=img aria-label="Measured distance" hidden></canvas><div id=viewNotice role=status hidden></div><canvas id=table></canvas>
+<section id=scope hidden><div><strong id=sightTitle></strong><b id=sightResult></b></div><canvas id=sightPhoto width=840 height=420 hidden></canvas></section>
 <section hidden id=dicePanel aria-label="Dice tray">
 <div class=dRow><strong id=trayName>Dice tray</strong><button id=soundDice aria-pressed=true title="Toggle dice sounds">Sound on</button><button id=closeDice aria-label="Close dice tray">×</button></div>
 <div id=quantity class=dRow><button id=fewer aria-label="One fewer die">−</button><b id=countDice>6 dice</b><button id=more aria-label="One more die">+</button></div>
@@ -340,7 +355,14 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 <aside hidden><button id=close aria-label="Deselect">×</button><b id=name></b><p class=dims id=dims></p>
 <button hidden id=stand style="width:100%;background:#edb663;color:#181a1d;margin-bottom:8px">Stand up &nbsp; · &nbsp; R</button><button hidden id=focus>Focus &nbsp; · &nbsp; F</button><section id=counters hidden>
 <div class=woundRow><span>Wounds</span><button id=woundLess aria-label="Remove wound" title="Remove wound (−)">−</button><span id=wounds aria-live=polite></span><button id=woundMore aria-label="Add wound" title="Add wound (+)">+</button></div>
+<div id=states><button id=shaken>Shaken</button><button id=fatigued>Fatigued</button></div>
 <button id=activation aria-pressed=false>Mark activated</button>
 </section><label id=floorControl hidden>Floors <output id=floorCount for=floors></output><input type=range id=floors min=1 max=4 step=1 value=1><span class=floorStops aria-hidden=true><span>1</span><span>2</span><span>3</span><span>4</span></span></label><label id=rotate>Rotation <output id=angle></output><input id=turn type=range min=0 max=360 step=.1></label>
 <div class=row><button id=copy title="Duplicate (C)">Duplicate</button><button id=remove>Remove</button></div></aside>
-<div id=terrainBar><button id=terrainTab aria-controls="shelf" aria-expanded="false"><svg aria-hidden="true" width="17" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 14 7 3l4 7 2-4 4 8Z"/></svg><span id=terrainLabel>Terrain</span><svg aria-hidden="true" width="10" height="6" viewBox="0 0 10 6"><path d="M1 5 5 1l4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button id=terrainLock aria-label="Lock terrain (L)" title="Lock terrain (L)"><svg width=16 height=16 viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden=true><rect x=4 y=9 width=12 height=9 rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3"/><path d="M10 13v1.5"/></svg></button></div><div id=shelf hidden></div><script type="application/json" id=squadData>__SQUAD__</script><script>__SCENE__</script></html>
+<section id=kitPanel hidden>
+<div><b>Field kit</b><button id=kitClose aria-label="Close field kit">×</button></div>
+<div><button id=backRound aria-label="Previous round">−</button><strong id=roundLabel></strong><button id=nextRound aria-label="Next round">+</button></div>
+<div id=scoreKit></div><section id=claims></section>
+<button id=addObjective>+ Place objective</button>
+</section>
+<div id=terrainBar><button id=boardSwitch title="Change board size">36″ × 36″</button><button id=kitOpen aria-expanded=false>Field kit</button><button id=terrainTab aria-controls="shelf" aria-expanded="false"><svg aria-hidden="true" width="17" height="16" viewBox="0 0 18 16" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M1 14 7 3l4 7 2-4 4 8Z"/></svg><span id=terrainLabel>Terrain</span><svg aria-hidden="true" width="10" height="6" viewBox="0 0 10 6"><path d="M1 5 5 1l4 4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button><button id=terrainLock aria-label="Lock terrain (L)" title="Lock terrain (L)"><svg width=16 height=16 viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden=true><rect x=4 y=9 width=12 height=9 rx="2"/><path d="M6 9V6a4 4 0 0 1 8 0v3"/><path d="M10 13v1.5"/></svg></button></div><div id=shelf hidden></div><script type="application/json" id=squadData>__SQUAD__</script><script>__SCENE__</script></html>

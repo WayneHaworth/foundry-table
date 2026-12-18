@@ -35,7 +35,7 @@ const advance=k=>k==='.'?7:k==='″'?10:14;
 
 export function chalkRuler(layer,table,camera){
  const c=layer.getContext('2d');
- let line=null;
+ let line=null,side=1;
  function draw(){
   if(!line)return;
   const {a,b,r}=line,rect=table.getBoundingClientRect(),w=rect.width,h=rect.height;
@@ -65,7 +65,7 @@ export function chalkRuler(layer,table,camera){
   const left=inset(a,b),right=L-inset(b,a),mid=L/2;
   const horizontal=Math.abs(dx)<Math.abs(dy)*.58;
   const gap=horizontal?22:half+8;
-  const fits=mid-gap>left+12&&mid+gap<right-16;
+  const fits=!r&&mid-gap>left+12&&mid+gap<right-16;
   const pitch=Math.max(.43,Math.min(.65,L/Math.max(.01,a.distanceTo(b))/150));
   c.imageSmoothingQuality='high';c.globalAlpha=.9;
   function stamp(image,x,y,w,h){
@@ -93,13 +93,27 @@ export function chalkRuler(layer,table,camera){
   const clamp=(x,n,max)=>Math.max(n,Math.min(max-n,x));
   const labelAngle=horizontal||!fits?0:dx<0?angle-Math.sign(angle)*Math.PI:angle;
   let x=start.x+dx/2,y=start.y+dy/2;
-  if(!fits){
-   const radius=r*camera.projectionMatrix.elements[5]*h/(2*camera.userData.orbitDepth);
+  if(r){
+   // Keep the distance just outside the landing ring, clear of the lifted figure.
+   const depth=-b.clone().applyMatrix4(camera.matrixWorldInverse).z;
+   const radius=r*camera.projectionMatrix.elements[5]*h/(2*Math.max(.01,depth));
+   const offset=radius+half+12;
+   // Keep the same side through small changes in direction.
+   if(Math.abs(dx)>Math.max(10,Math.abs(dy)*.55))side=Math.sign(dx);
+   if(end.x+offset+half>w-6)side=-1;
+   else if(end.x-offset-half<6)side=1;
+   x=end.x+side*offset;
+   y=end.y;
+   if(side*dx<0&&Math.abs(dy)<Math.abs(dx)*.55){
+    x=end.x;
+    y+=end.y+radius+40<h?radius+22:-radius-22
+   }
+  }else if(!fits){
    if(horizontal||L<16){
-    const offset=half+radius+16;
+    const offset=half+16;
     x+=x+offset+half<w?offset:-offset
    }else{
-    const offset=radius+Math.abs(dy)/2+24;
+    const offset=Math.abs(dy)/2+24;
     y+=y+offset<h-15?offset:-offset
    }
   }
@@ -110,7 +124,7 @@ export function chalkRuler(layer,table,camera){
  }
  return {draw,set(a,b,r=0){
   line=a&&b?{a,b,r}:null;layer.hidden=!line;
-  if(!line)layer.textContent='';
+  if(!line){layer.textContent='';side=1}
   else draw()
  }}
 }
