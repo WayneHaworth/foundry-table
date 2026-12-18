@@ -159,9 +159,15 @@ folio.onclick=e=>{
  if(act==='use'||act==='clear')tickUnit(stand,act,value)
 };
 function tickUnit(stand,act,value){
-  if(drag||act==='clear'&&!stand.team.units.some(([name])=>used.has(name)))return;
+  if(drag)return;
+  const clear=act==='clear';
+  if(clear&&!stand.team.units.some(([name])=>used.has(name))&&
+   !layout.chalk?.some(m=>m.side===stand.team.side))return;
   remember();
-  if(act==='clear')for(const [n] of stand.team.units)used.delete(n);
+  if(clear){
+   for(const [n] of stand.team.units)used.delete(n);
+   if(layout.chalk)layout.chalk=layout.chalk.filter(m=>m.side!==stand.team.side)
+  }
   else if(used.has(value))used.delete(value);else used.add(value);
   layout.activated=[...used];updateInk(stand);sync();storeMap();
   for(const b of folio.querySelectorAll('[data-act=use]'))b.setAttribute('aria-pressed',String(used.has(b.dataset.value)))

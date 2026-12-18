@@ -7,7 +7,7 @@ A freeform 3D tabletop in an industrial furnace hall. The seven Tithe Guard and 
 ## Take a look around
 
 - Right-drag to orbit, middle-drag or use **WASD** to pan and scroll to zoom. **Overhead** looks straight down with the same perspective lens. Use **FOV** to adjust the field of view. Hold **Ctrl** and left-drag to measure in inches. Release the mouse button to clear the ruler.
-- Dragging a miniature leaves a ghost base and measures straight-line distance in inches to the landing spot, including elevation. **Esc** cancels the move.
+- Dragging a miniature draws a chalk outline and arrow. The number in the middle shows the straight-line distance in inches to the landing spot, including elevation. **Esc** cancels the move. Each completed move leaves a chalk outline and arrow that fade from 4% opacity to invisible over 20 seconds. Open the arrow beside **Measure** to adjust chalk opacity or set it to zero to hide the trails. **Clear ticks** on a roster also clears that side’s chalk.
 - Press **L** or click the padlock beside **Terrain** to lock scenery. You can still move figures, use the ruler and roll dice.
 - Select a miniature and use **+** or **−** to track wounds. **X** toggles the unit’s activation on the roster and places a faction token on each deployed member. Use **Clear ticks** on the sheet to reset that squad. Wounds, ticks and the terrain lock are saved with the table.
 - Save a camera position with **Shift + 1**, **2** or **3**. Press the corresponding number to return. The **FOV** menu also has mouse controls for all three bookmarks. These stay in your browser.

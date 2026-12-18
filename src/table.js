@@ -459,7 +459,7 @@ function restore(data,check=false){
  if(data.terrainLocked!==undefined&&typeof data.terrainLocked!=='boolean')throw Error();
  if(data.activated!==undefined&&(!Array.isArray(data.activated)||data.activated.length>10||
     data.activated.some(name=>!teams.some(team=>team.units.some(([unit])=>name===unit)))))throw Error();
- validateFigures(data,ids);validateDice(data);if(check)return;
+ validateChalk(data);validateFigures(data,ids);validateDice(data);if(check)return;
  serial=Math.max(0,...ids)+1;layout=data;restoreTicks()
 
 }
@@ -482,6 +482,7 @@ function frame(){
  camera.position.setFromSphericalCoords(distance,pi/2-tilt,theta).add(focus);camera.lookAt(focus);
  camera.updateProjectionMatrix();camera.updateMatrixWorld();
  for(const pawn of pawns.values())faceChips(pawn);
+ ruler.draw();
  redraw()
 }
 function resize(){render.setSize(canvas.clientWidth,canvas.clientHeight,false);frame()}
@@ -522,11 +523,13 @@ function pick(exact=false){
  }
  return hit
 }
-const cue=new T.Group(),pointerDot=new T.Mesh(new T.SphereGeometry(.142,16,12),new T.MeshBasicMaterial({color:0xffbb4a,depthTest:false})),measureLine=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),new T.LineBasicMaterial({color:0xffbf5c,depthTest:false}));
-pointerDot.renderOrder=measureLine.renderOrder=5;scene.add(cue,pointerDot,measureLine);
+import {chalkRuler} from './ruler.js';
+const ruler=chalkRuler($('dist'),canvas,camera);
+const cue=new T.Group(),pointerDot=new T.Mesh(new T.SphereGeometry(.085,16,12),new T.MeshBasicMaterial({color:0xfff9e7,depthTest:false}));
+pointerDot.renderOrder=5;scene.add(cue,pointerDot);
 const side=document.querySelector('aside'),hint=$('note');
 function sync(){
- lockControls();syncCounters();syncDice();syncPawns();refreshStands();$('focus').hidden=selected?.kind!=='mini';$('stand').hidden=!tipped(selected);
+ syncChalk(layout);lockControls();syncCounters();syncDice();syncPawns();refreshStands();$('focus').hidden=selected?.kind!=='mini';$('stand').hidden=!tipped(selected);
  cue.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}});cue.clear();side.hidden=!selected;
  if(selected){
   const o=selected,t=types[o.kind],mini=o.kind==='mini',bridge=!t&&!mini;
@@ -574,7 +577,7 @@ function setTool(k=''){
  terrainDrawer(false);
  endLookup();
  ++loading;incoming=null;deploying=null;blocked=false;hideCase();
- tool=k;selected=null;start=null;pointerDot.visible=measureLine.visible=false;$('dist').hidden=true;
+ tool=k;selected=null;start=null;pointerDot.visible=false;ruler.set(null);
  if(ghost)scene.remove(ghost);ghost=null;
  for(let el of document.querySelectorAll('#bridge,#measure,#shelf button'))el.classList.toggle('on',!!k&&(el.dataset.kind||el.id)===k);
  if(types[k]){ghost=new T.Mesh(forms[k],ghostMat);scene.add(ghost);ghost.visible=false}
@@ -583,6 +586,7 @@ function setTool(k=''){
 function moveSelected(){
  if(!selected?.kind)return;
  if(selected.kind==='mini'){sync();return}
+ forgetSupport(selected.id);
  const m=objs.get(selected.id);m.position.set(selected.x,0,selected.z);m.rotation.y=selected.a;
  if(isDeck(selected))for(const l of layout.links){
   const b=spans.get(l.id);if(!b)continue;
@@ -593,18 +597,10 @@ function moveSelected(){
  }
  sync()
 }
-function showDistance(a,p,e){
- pointerDot.visible=!!p;
- if(p)pointerDot.position.copy(p);
- measureLine.visible=!!(a&&p);
- const label=$('dist');label.hidden=!measureLine.visible;
- if(measureLine.visible){
-  measureLine.geometry.setFromPoints([a,p]);measureLine.frustumCulled=false;
-  label.textContent=a.distanceTo(p).toFixed(2)+' in';
-  label.style.left=T.MathUtils.clamp(e.clientX,48,innerWidth-48)+'px';
-  label.style.top=Math.max(104,e.clientY)+'px'
- }
- redraw()
+function showDistance(a,p){
+ pointerDot.visible=!!p&&!a;
+ if(pointerDot.visible)pointerDot.position.copy(p);
+ ruler.set(a,p);redraw()
 }
 function updatePreview(e){
  if(incoming){incoming.pointer=e;canvas.style.cursor='progress';return}
@@ -618,8 +614,8 @@ function updatePreview(e){
  if(ghost){ghost.visible=!!f&&Math.max(Math.abs(f.x),Math.abs(f.z))<=18;if(f)ghost.position.copy(f)}
  if(tool==='bridge'||tool==='measure'){
   const p=tool==='bridge'?(isDeck(o)?end(anchor(o,hit.point)):null):hit?.point||f;
-  if(start)showDistance(tool==='bridge'?end(start):start,p,e);
-  else{pointerDot.visible=!!p;if(p)pointerDot.position.copy(p)}
+  if(start)showDistance(tool==='bridge'?end(start):start,p);
+  else if($('dist').hidden){pointerDot.visible=!!p;if(p)pointerDot.position.copy(p)}
  }
  canvas.style.cursor=tool==='dice'||hit?.object.userData.die!==undefined?'grab':tool?'crosshair':(o&&(!layout.terrainLocked||o.kind==='mini'))||sheetHit()?'grab':'default';
  if(ghost||tool==='measure'||tool==='bridge')redraw()
@@ -636,7 +632,7 @@ canvas.onpointerdown=e=>{
   e.preventDefault();
   const origin=hit?.point||f;
   drag={action:'ruler',origin,pointer:e.pointerId};
-  canvas.style.cursor='crosshair';showDistance(origin,origin,e);return
+  canvas.style.cursor='crosshair';showDistance(origin,origin);return
  }
  const base={x:e.clientX,y:e.clientY,theta,tilt,focus:focus.clone(),f};
  if(e.button!==0||previousView){
@@ -679,7 +675,7 @@ canvas.onpointermove=e=>{
   if(e.pointerId!==drag.pointer)return;
   if(!(e.buttons&1)){finishDrag();return}
   const floor=ray(e);
-  showDistance(drag.origin,pick(true)?.point||floor,e);return
+  showDistance(drag.origin,pick(true)?.point||floor);return
  }
  if(!drag){
   if(previousView){canvas.style.cursor=lights.lens?.active?'crosshair':'grab';return}
@@ -814,7 +810,7 @@ floorSlider.oninput=()=>{
  }
  if(floorGesture?.piece!==o||!floorGesture.recorded)remember(before);
  if(floorGesture?.piece===o)floorGesture.recorded=true;
- buildFloors(objs.get(o.id),o,true);
+ forgetSupport(o.id);buildFloors(objs.get(o.id),o,true);
  if(shifted.length)renewBridges();else dressTable();
  sync();resolveCrowding();resettleDice();storeMap()
 };
@@ -824,6 +820,10 @@ $('close').onclick=()=>setTool();
 $('remove').onclick=()=>{
  if(!selected)return;
  remember();let id=selected.id;
+ if(selected.kind!=='mini'){
+  if(selected.kind)forgetSupport(id);
+  else{forgetSupport(selected.p.id);forgetSupport(selected.q.id)}
+ }
  layout.figures=layout.figures.filter(o=>o.id!==id);
  const removed=new Set([id,...layout.links.filter(l=>l.p.id===id||l.q.id===id).map(l=>l.id)]);
  for(const o of layout.figures)if(removed.has(o.site.id))relocate(o,ground(pose(o.site).p));

@@ -1,36 +1,28 @@
 // Movement is measured between the two resting base centres. Hand lift is visual only.
-const footprint=new T.Group();
-const footprintInk=map(256,c=>{
- c.translate(128,128);
- c.fillStyle='#2a20199c';c.strokeStyle='#ffcf7e';
- c.beginPath();c.arc(0,0,123,0,2*pi);c.fill();c.lineWidth=7;c.stroke();
- c.beginPath();c.arc(0,0,108,0,2*pi);c.lineWidth=2;c.stroke();
- for(let i=0;i<16;i++){
-  c.fillStyle='#ffe2a3';c.fillRect(-2,85+(i%4?12:0),4,i%4?11:23);c.rotate(pi/8)
- }
- c.beginPath();c.arc(0,0,7,0,2*pi);c.fill()
-});
-const imprint=new T.Mesh(footGeom,new T.MeshBasicMaterial({map:footprintInk,transparent:true,depthWrite:false,side:T.DoubleSide}));
-const tape=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),
- new T.LineDashedMaterial({color:0xffdb94,transparent:true,depthWrite:false,depthTest:false,dashSize:.22,gapSize:.09}));
-tape.frustumCulled=false;tape.renderOrder=6;
-footprint.add(imprint,tape);footprint.visible=false;scene.add(footprint);
+import {outline} from './chalk.js';
+const footprint=new T.Mesh(footGeom,new T.MeshBasicMaterial({map:outline,color:0xfff9e7,transparent:true,depthWrite:false,side:T.DoubleSide}));
+footprint.visible=false;scene.add(footprint);
 function moveGuide(e){
- const label=$('dist'),origin=drag?.pickup;
+ const origin=drag?.pickup;
  footprint.visible=!!(e&&origin&&!drag.turnOnly);
- label.hidden=!footprint.visible;
- if(!footprint.visible){label.classList.remove('moving');return}
+ if(!footprint.visible){ruler.set(null);return}
  const dest=pose(selected.site).p,r=assets.get(selected.asset).r;
- imprint.scale.setScalar(2*r);
- imprint.quaternion.copy(origin.q);
- imprint.position.copy(origin.p).addScaledVector(up,.028);
- tape.geometry.setFromPoints([imprint.position,dest.clone().addScaledVector(up,.028)]);
- tape.computeLineDistances();
- const dist=origin.p.distanceTo(dest);
- label.textContent=dist.toFixed(2)+' in';
- label.classList.add('moving');
- label.style.left=T.MathUtils.clamp(e.clientX,57,innerWidth-57)+'px';
- label.style.top=T.MathUtils.clamp(e.clientY-12,120,innerHeight-5)+'px'
+ footprint.scale.setScalar(2.17*r);
+ footprint.quaternion.copy(origin.q);
+ footprint.position.copy(origin.p).addScaledVector(up,.034);
+ ruler.set(origin.p,dest,r)
+}
+
+import {chalkLayer,recordMove,validateChalk} from './chalk.js';
+const syncChalk=chalkLayer(scene,redraw);
+function moveSupports(site){
+ if(site.type==='mat')return [];
+ if(site.type==='deck')return [site.id];
+ const link=layout.links.find(l=>l.id===site.id);
+ return [link.p.id,link.q.id]
+}
+function forgetSupport(id){
+ if(layout.chalk)layout.chalk=layout.chalk.filter(m=>!m.supports.includes(id))
 }
 
 // Lock the editor without taking scenery out of the raycasts for play.

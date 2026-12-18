@@ -8,7 +8,7 @@ header,#shelf,#note,aside,#dist{position:absolute;z-index:2}header{top:0;width:1
 #shelf button:hover,#shelf button.on{border-color:#edb663;color:#edb663;background:#3b352c}
 #shelf img{display:block;width:100%;height:62px;object-fit:contain;pointer-events:none}
 #note{top:73px;left:50%;transform:translateX(-50%);background:#121415db;color:#d8d6ce;padding:8px 14px;border-radius:5px;white-space:nowrap;text-align:center;pointer-events:none}
-#dist{padding:6px 11px;border-radius:4px;background:#efb868;color:#151717;pointer-events:none;font:bold 14px Consolas;transform:translate(-50%,-140%)}
+#dist{pointer-events:none;position:fixed;z-index:1}
 aside{top:118px;right:19px;width:211px;background:#191c1ef5;border:1px solid #474844;border-radius:9px;padding:15px;box-shadow:0 12px 28px #0003}
 aside b{font-size:16px;font-weight:600}aside #close{float:right;border:0;padding:2px 7px;font-size:16px}aside p{margin:12px 0 16px}aside label{display:block;margin:8px 0}aside output{float:right;color:#edb663}aside input{width:100%;accent-color:#dbab66;margin:10px 0}aside .row{display:flex;gap:6px}aside .row button{flex:1;font-size:13px}#remove{color:#ffc6b4}
 canvas{display:block;touch-action:none}#space{flex:1}#table{filter:drop-shadow(0 17px 20px #000a);position:absolute;top:63px;width:100%;height:calc(100% - 177px)}[hidden]{display:none!important}
@@ -38,7 +38,7 @@ header button{white-space:nowrap}
 #diceTool{display:flex;align-items:center;gap:7px;border-color:#8f744e;color:#ffd38a}
 #diceTool.on{color:#191a19}
 #lens{position:relative}#fovButton{color:#c6c6be;font-size:13px;padding-inline:9px}#fovValue{font-variant-numeric:tabular-nums;color:#fdc678}
-#fovPanel,#dicePanel{border:1px solid #54544d;box-shadow:0 12px 32px #0006;background:#191c1ef7;border-radius:10px;padding:15px}
+#chalkPanel,#fovPanel,#dicePanel{border:1px solid #54544d;box-shadow:0 12px 32px #0006;background:#191c1ef7;border-radius:10px;padding:15px}
 #fovPanel{position:absolute;z-index:6;top:calc(100% + 12px);left:50%;transform:translateX(-50%);width:230px}
 #resetFov,#closeDice,#soundDice{background:none;border:0;font-size:12px;color:#d0b48e;padding:2px 5px}
 #resetFov{float:right}#fov{width:100%;margin:14px 0 3px;accent-color:#eeb45d;cursor:pointer}
@@ -200,7 +200,7 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 #terrainLock:hover,#terrainLock[aria-pressed=true],#activation[aria-pressed=true]{color:#ffd188;background:#473722;border-color:#be8b4e}
 #terrainTab:disabled{cursor:default;opacity:1;color:#efbe78;border-color:#be8b4e}
 #terrainTab:disabled svg:last-child{display:none}
-#dist.moving,#viewNotice{font:600 14px Consolas,monospace;color:#ffcf81;background:#121516f5;border:1px solid #c89350;border-radius:6px;padding:7px 12px;box-shadow:0 3px 10px #0005}
+#viewNotice{font:600 14px Consolas,monospace;color:#ffcf81;background:#121516f5;border:1px solid #c89350;border-radius:6px;padding:7px 12px;box-shadow:0 3px 10px #0005}
 #viewNotice{position:absolute;z-index:5;bottom:43px;left:50%;transform:translateX(-50%);pointer-events:none}
 #views,#counters{border-top:1px solid #404445;padding-top:12px;margin-top:11px}
 #views small{color:#c6c1b4;display:block;line-height:1.4}
@@ -215,6 +215,16 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 #wounds{font:13px Consolas,monospace;white-space:nowrap;text-align:center;min-width:42px;color:#efbf83}
 .woundRow button{font-size:17px;padding:1px;width:25px;min-height:27px}
 #activation{display:block;margin-top:10px;width:100%;font-size:13px;padding:6px 2px}
+#measureTools{display:flex;position:relative}
+#measure{border-radius:5px 0 0 5px}
+#chalkToggle{padding:3px 7px;border-radius:0 5px 5px 0;border-left:none;display:grid;place-items:center}
+#chalkToggle[aria-expanded=true]{color:#efbd70;background:#473722}
+#chalkPanel{position:absolute;top:calc(100% + 12px);right:0;width:236px;z-index:6}
+#chalkValue{float:right;color:#efbd70;font:14px Consolas,monospace}
+#chalkOpacity{width:100%;accent-color:#efbd70;margin:14px 0;cursor:pointer}
+#chalkPanel small{color:#c6c1b4}
+#resetChalk{color:#efbd70;padding:4px 8px;font-size:12px}
+@media(max-width:900px){#chalkPanel{position:fixed;top:98px;right:10px}}
 </style>
 <header><div class=brand><svg viewBox="0 0 32 32" fill="none" stroke="#edb663" stroke-width="2"><path d="M2 10 16 3 30 10 16 17Z" fill="#edb66333"/><path d="M2 16 16 23 30 16M2 22 16 29 30 22"/></svg>FOUNDRY</div>
 <strong> Sluice Works <small>36 × 36 in &nbsp; / &nbsp; tabletop</small></strong><div id=space></div>
@@ -267,7 +277,12 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 <small id=windDrift></small>
 <small id=steamInfo hidden>Reactor steam</small><small id=smokeNote hidden></small>
 </details>
-<button id=show>Showcase view <span>V</span></button><button id=macro>Macro camera <span>M</span></button><small id=lightHelp>Set occlusion to zero for faster movement on slower devices.</small></div></div><button id=top>Overhead</button><button id=measure title="Ctrl + left drag to measure temporarily · Middle drag to pan">Measure</button><button id=bridge>Bridge</button><button id=undo title="Undo the last layout change (Ctrl + Z)">Undo</button><button id=clear>Clear</button><button id=load>Open</button><button id=save>Save</button><div id=layoutTools><button id=shuffle>New layout</button><button id=densityToggle aria-controls=layoutPanel aria-label="Layout density" aria-expanded=false><svg width="15" height="15" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
+<button id=show>Showcase view <span>V</span></button><button id=macro>Macro camera <span>M</span></button><small id=lightHelp>Set occlusion to zero for faster movement on slower devices.</small></div></div><button id=top>Overhead</button><div id=measureTools><button id=measure title="Ctrl + left drag to measure temporarily · Middle drag to pan">Measure</button><button id=chalkToggle aria-label="Movement chalk settings" title="Movement chalk settings" aria-controls=chalkPanel aria-expanded=false><svg width=10 height=6 viewBox="0 0 10 6" aria-hidden=true><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+<div id=chalkPanel hidden>
+<label for=chalkOpacity>Chalk opacity</label><output id=chalkValue for=chalkOpacity></output>
+<input id=chalkOpacity type=range min=0 max=100 value=4 step=1>
+<div class=dRow><small>Fades over 20 seconds</small><button id=resetChalk>Reset</button></div>
+</div></div><button id=bridge>Bridge</button><button id=undo title="Undo the last layout change (Ctrl + Z)">Undo</button><button id=clear>Clear</button><button id=load>Open</button><button id=save>Save</button><div id=layoutTools><button id=shuffle>New layout</button><button id=densityToggle aria-controls=layoutPanel aria-label="Layout density" aria-expanded=false><svg width="15" height="15" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
 <section id=layoutPanel hidden><div class=dRow><label for=density>Terrain density</label><output id=densityValue></output></div>
 <input type=range id=density min=0 max=100 step=5 value=50>
 <div class=ends><span>Sparse</span><button id=resetDensity>Reset</button><span>Dense</span></div>
@@ -306,7 +321,7 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 <label for=clockVolume>Volume <output id=clockVolumeValue>65%</output></label><input type=range id=clockVolume value=65 min=0 max=100 step=5>
 <button id=evening>Return to 18:00</button><small>Drag to set the time and pause. Press T to show or hide the clock in any view.</small>
 </div></section>
-<div id=note role=status></div><div id=dist hidden></div><div id=viewNotice role=status hidden></div><canvas id=table></canvas>
+<div id=note role=status></div><canvas id=dist role=img aria-label="Measured distance" hidden></canvas><div id=viewNotice role=status hidden></div><canvas id=table></canvas>
 <section hidden id=dicePanel aria-label="Dice tray">
 <div class=dRow><strong id=trayName>Dice tray</strong><button id=soundDice aria-pressed=true title="Toggle dice sounds">Sound on</button><button id=closeDice aria-label="Close dice tray">×</button></div>
 <div id=quantity class=dRow><button id=fewer aria-label="One fewer die">−</button><b id=countDice>6 dice</b><button id=more aria-label="One more die">+</button></div>

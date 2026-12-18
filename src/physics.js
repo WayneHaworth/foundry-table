@@ -222,7 +222,7 @@ function tickWorld(){
 function grab(e){
  const d=drag;
  settleNow();d.moved=true;d.before=JSON.stringify(layout);d.safe=structuredClone(selected);
- d.pickup=transform(selected);
+ d.pickup=transform(selected);d.supports=moveSupports(selected.site);
  delete selected.rest;
  d.high=e.shiftKey;d.lift=d.high?2.2:.55;
  const session=simulate(selected),{p,q}=transform(selected);
@@ -319,6 +319,8 @@ function releaseHand(d,e){
  }
  remember(d.before);
  const body=run.held,{p,q}=transform(selected);
+ if(!d.turnOnly)recordMove(layout,d.pickup,p,assets.get(selected.asset).r,
+  rosterByAsset.get(selected.asset)?.team.side??2,[...d.supports,...moveSupports(selected.site)]);
  body.setTranslation(p,true);body.setRotation(q,true);
  if(d.high)setHigh(body,false);
  body.setBodyType(R.RigidBodyType.Dynamic,true);body.setLinvel(new V(),true);body.setAngvel(new V(),true);
