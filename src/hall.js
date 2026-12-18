@@ -7,7 +7,9 @@ const limit=20;
 export const hallUniforms={
  foundryLamp:{value:Array.from({length:limit},()=>new T.Vector4())},
  foundryKind:{value:new Float32Array(limit)},foundryCount:{value:0},
- foundryOn:{value:1}
+ breaker:{value:new T.Vector3(1,0,18)},
+ foundryBase:{value:new Float32Array(limit)},
+ foundrySeed:{value:new Float32Array(limit)},foundryOn:{value:1}
 };
 export function gatherLights(scene){
  let n=0;
@@ -16,12 +18,43 @@ export function gatherLights(scene){
   if(!type)continue;
   const {x,z}=child.position,a=child.rotation.y;
   hallUniforms.foundryLamp.value[n].set(x,z,Math.cos(a),Math.sin(a));
+  hallUniforms.foundryBase.value[n]=0;
+  hallUniforms.foundrySeed.value[n]=Math.abs(child.userData.entry.detailKey??child.userData.entry.id)%31;
   hallUniforms.foundryKind.value[n++]=type;
   if(n===limit)break
+ }
+ if(hallUniforms.foundryOn.value&&n<limit){
+  outer:for(const root of scene.children){
+   if(!root.userData.layers)continue;
+   const {x,z}=root.position,a=root.rotation.y;
+   for(const tier of root.userData.layers){
+    if(!tier.visible)continue;
+    hallUniforms.foundryLamp.value[n].set(x,z,Math.cos(a),Math.sin(a));
+    hallUniforms.foundryBase.value[n]=tier.position.y;
+    hallUniforms.foundrySeed.value[n]=((root.userData.entry.detailKey??root.userData.entry.id)+tier.userData.storey-1)%31;
+    hallUniforms.foundryKind.value[n++]=1;
+    if(n===limit)break outer
+   }
+  }
  }
  hallUniforms.foundryCount.value=n
 }
 export const lightPars=`
+ #define FOUNDRY_CLOCK
+ uniform vec3 breaker;
+ uniform float foundrySeed[20],foundryBase[20];
+ // The pane and its pool use the same local circuit, even as the piece moves.
+ vec3 circuit(float id,vec2 p){
+  float face=length(p)<2.5?floor(atan(p.y,p.x)*1.59154943+.0001):dot(sign(p),vec2(2.,1.));
+  float seed=fract(id*.618034+face*.373+.073);
+  float start=.055+seed*.69;
+  float on=smoothstep(start,start+.245,breaker.x);
+  float surge=sin(breaker.z*54.+seed*89.);
+  on*=1.-on*(1.-on)*(.8+.72*surge);
+  vec3 amber=vec3(1.)*on*max(1.,breaker.x);
+  float pilot=mix(.001,.27,step(.68,seed))*breaker.y;
+  return amber+vec3(.85,1.48,2.1)*pilot;
+ }
  uniform vec4 foundryLamp[20];
  uniform float foundryKind[20];
  uniform int foundryCount;
@@ -43,7 +76,8 @@ export const localLight=`
   mat2 rot=mat2(fx.z,-fx.w,fx.w,fx.z);
   vec2 rel=off*rot;
   vec2 here=abs(rel),source=vec2(0.);
-  float y=foundryWorld.y;
+  float y=foundryWorld.y-foundryBase[fi];
+  if(y<-.08)continue;
   float kind=foundryKind[fi],hot=0.,lampY=1.15,spill=0.;
   if(kind<2.5){
    if(min(here.x,here.y)<.52||y>(kind<1.5?2.8:4.8))continue;
@@ -75,10 +109,34 @@ export const localLight=`
   if(r2>12.25)continue;
   float fade=1.-smoothstep(3.,12.25,r2);
   IncidentLight lamp;
-  lamp.direction=normalize(mat3(viewMatrix)*delta);
-  lamp.color=vec3(1.,.306,.022)*fade*(spill*1.9/(.48+r2)+hot*22.4);
+  lamp.direction=mat3(viewMatrix)*delta*inversesqrt(max(.0001,r2));
+  vec3 live=circuit(foundrySeed[fi],source);
+  vec3 tint=vec3(1.,.306,.022)*live;
+  lamp.color=tint*fade*(spill*1.9/(.48+r2)+hot*22.4);
   lamp.visible=true;
   RE_Direct(lamp,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+  #ifdef FOUNDRY_MINI
+   // Integrate the tall panes at shoulder and helmet height. The adjacent
+   // reactor grille contributes only when its outward face can see the model.
+   if(kind>2.5&&kind<3.5){
+    float side=sign(source.x*rel.y-source.y*rel.x);
+    mat2 stepAngle=mat2(.809017,.587785*side,-.587785*side,.809017);
+    for(int n=0;n<2;n++){
+     vec2 pane=n==0?source:stepAngle*source;
+     vec2 ray=rot*pane-off;
+     float visible=smoothstep(2.,2.55,dot(rel,pane)/2.25);
+     if(visible<=.0)continue;
+     vec3 energy=circuit(foundrySeed[fi],pane)*vec3(1.,.35,.054)*visible;
+     for(int h=0;h<2;h++){
+      vec3 l=vec3(ray.x,1.94+float(h)*1.1-y,ray.y);
+      float d2=dot(l,l);
+      lamp.direction=mat3(viewMatrix)*l*inversesqrt(max(.0001,d2));
+      lamp.color=energy*(4.35/(.55+d2))*(1.-smoothstep(3.,12.25,d2));
+      RE_Direct(lamp,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
+     }
+    }
+   }
+  #endif
  }
 `;
 
@@ -170,38 +228,101 @@ export function freeCloth(data){
  }
  return out.subarray(0,n)
 }
-const silk=document.createElement('canvas');silk.width=256;silk.height=400;
-const ink=silk.getContext('2d');
-ink.fillStyle='#a62721';ink.fillRect(0,0,256,400);
-ink.strokeStyle='#eeac4c';ink.lineWidth=4;ink.strokeRect(10,-24,236,464);
-function diamond(s){
- ink.beginPath();ink.moveTo(128,173-s*1.42);ink.lineTo(128+s,173);ink.lineTo(128,173+s*1.42);ink.lineTo(128-s,173);ink.closePath()
-}
-ink.lineWidth=12;diamond(76);ink.stroke();ink.fillStyle='#f7bf56';diamond(34);ink.fill();
-for(let i=0;i<400;i+=3){ink.fillStyle='#3a000012';ink.fillRect(0,i,256,1)}
-const clothTex=new T.CanvasTexture(silk);clothTex.colorSpace=T.SRGBColorSpace;clothTex.anisotropy=8;
-const velvet=new T.MeshStandardMaterial({map:clothTex,side:T.DoubleSide,roughness:.91,emissive:0x350703});
-const brass=new T.MeshStandardMaterial({color:0xd29953,metalness:.81,roughness:.35});
-export function hang(parent,entry){
- const tall=entry.kind==='tower',h=tall?5:3;
- for(let face=0;face<4;face++){
-  const angle=face*Math.PI/2,depth=(face%2?3:2.5)+.153;
-  const cloth=new T.Mesh(new T.PlaneGeometry(1,1,14,18),velvet);
-  cloth.position.set(.98,h-.4,depth).applyAxisAngle(new T.Vector3(0,1,0),angle);cloth.rotation.y=angle;
-  cloth.userData.flag={phase:entry.id*13.27+face*2.05,length:tall?1.52:1.29};
-  cloth.frustumCulled=false;
-  cloth.castShadow=cloth.receiveShadow=true;parent.add(cloth);
-  if(!tall){
-   const rod=new T.Mesh(new T.CylinderGeometry(.041,.041,1.07,12).rotateZ(Math.PI/2),brass);
-   rod.position.copy(cloth.position);rod.rotation.y=angle;parent.add(rod)
+function banner(motif,long){
+ const silk=document.createElement('canvas');silk.width=384;silk.height=long?1440:768;
+ const ink=silk.getContext('2d'),h=silk.height/1.5;
+ ink.scale(1.5,1.5);
+ const red=['#ae2322','#841b30','#a52215'][motif],gold='#edb961',ivory='#ffdf92';
+ ink.fillStyle=red;ink.fillRect(0,0,256,h);
+ ink.lineJoin='round';
+ function shape(points,color){
+  ink.beginPath();for(const [x,y] of points)ink.lineTo(x,y);
+  ink.closePath();ink.fillStyle=color;ink.fill()
+ }
+ for(const x of [7,239]){
+  ink.fillStyle='#501420';ink.fillRect(x,0,10,h);
+  ink.fillStyle=gold;ink.fillRect(x+2,0,5,h);ink.fillRect(x<100?21:233,0,2,h)
+ }
+ ink.fillStyle=gold;ink.fillRect(18,28,220,4);ink.fillRect(18,38,220,2);
+ for(let i=0;i<6;i++)ink.fillRect(25+i*40,3,7,18);
+ ink.save();ink.translate(128,long?286:211);
+ if(motif===0){
+  for(const sign of [-1,1]){
+   ink.save();ink.scale(sign,1);
+   for(let j=0;j<3;j++){
+    const y=-36+j*28;
+    shape([[20,y],[102-j*13,y-38],[84-j*13,y-9],[20,y+20]],gold)
+   }
+   ink.restore()
   }
+  shape([[0,-118],[28,-5],[0,125],[-28,-5]],ivory);
+  shape([[0,-68],[13,-5],[0,60],[-13,-5]],red)
+ }else if(motif===1){
+  for(const y of [-54,2,58])shape([[-83,y+21],[0,y-41],[83,y+21],[83,y+49],[0,y-12],[-83,y+49]],gold);
+  shape([[0,-158],[15,-128],[0,-102],[-15,-128]],ivory)
+ }else{
+  ink.lineWidth=10;ink.strokeStyle=gold;
+  ink.beginPath();ink.arc(0,0,51,0,2*Math.PI);ink.stroke();
+  for(let i=0;i<12;i++){
+   shape([[-9,-60],[0,i%3===0?-102:-82],[9,-60]],gold);
+   ink.rotate(Math.PI/6)
+  }
+  shape([[0,-41],[19,0],[0,41],[-19,0]],ivory)
+ }
+ ink.restore();
+ if(long){
+  for(const x of [83,124,165]){const y=x===124?472:500;
+   shape([[x,y],[x+8,y],[x+8,697],[x+4,733],[x,697]],gold)}
+  shape([[128,753],[156,795],[128,839],[100,795]],ivory)
+ }else{
+  shape([[29,369],[128,407],[227,369],[227,381],[128,420],[29,381]],gold)
+ }
+ for(let i=0;i<h;i+=2){ink.fillStyle='#370d0b18';ink.fillRect(0,i,256,.65)}
+ for(let i=0;i<256;i+=3){ink.fillStyle='#ffd99a0c';ink.fillRect(i,0,.8,h)}
+ const tex=new T.CanvasTexture(silk);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+ return new T.MeshStandardMaterial({map:tex,side:T.DoubleSide,roughness:.86,emissive:0x390604})
+}
+const velvet=[0,1,2].map(i=>[banner(i,false),banner(i,true)]);
+const shaft=new T.MeshStandardMaterial({color:0x514944,metalness:.72,roughness:.42});
+const brass=new T.MeshStandardMaterial({color:0xcc9957,metalness:.76,roughness:.36});
+export function hang(parent,tall,{face,motif,phase,offset,width,length,drop,mast}){
+ const angle=face*Math.PI/2,depth=(face%2?3:2.5)+.293;
+ const position=new T.Vector3(offset,(tall?5:3)+(mast?2.64:-.226),depth);
+ const axis=new T.Vector3(0,1,0);
+ function add(m,x=0,z=0){
+  m.position.copy(position);m.position.x+=x;m.position.z+=z;
+  m.position.applyAxisAngle(axis,angle);m.rotation.y=angle;
+  m.userData.decor=true; m.castShadow=m.receiveShadow=true;parent.add(m)
+ }
+ const cloth=new T.Mesh(new T.PlaneGeometry(width,length,18,drop?38:24),velvet[motif][+!!drop]);
+ cloth.userData.flag={phase,length,width,motif,drop};
+ cloth.frustumCulled=false;add(cloth);
+ const rod=(r,len)=>new T.CylinderGeometry(r,r,len,12);
+ if(mast){
+  const x=Math.sign(offset)*(width*.5+.122);
+  function mount(geometry,y,material=brass,z=-.07){
+   const m=new T.Mesh(geometry,material);add(m,x,z);m.position.y+=y
+  }
+  mount(rod(.045,3.32),-1.29,shaft);
+  mount(rod(.085,.52),-2.59);
+  mount(new T.BoxGeometry(.19,.28,.53),-2.86,shaft,-.235);
+  for(const y of [-2.41,-2.8,-.15,.142])mount(rod(.081,.076),y);
+  mount(new T.OctahedronGeometry(.144).scale(.9,2.28,.9),.447)
+ }
+ add(new T.Mesh(rod(.047,width+.34).rotateZ(Math.PI/2),brass));
+ for(const side of [-1,1]){
+  if(!mast)add(new T.Mesh(rod(.061,.327).rotateX(Math.PI/2),brass),side*(width/2+.046),-.156);
+  add(new T.Mesh(new T.SphereGeometry(.09,10,6),brass),side*(width/2+.17))
  }
 }
-export function drape(scene,air){
+import {swing} from './relics.js';
+export function drape(scene,air,cam,pixels){
+ const projected=.5*pixels*cam.projectionMatrix.elements[5];
  const sin=Math.sin;
  for(const m of scene.children){
   if(!m.userData.entry)continue;
-  for(const flag of m.children){
+  for(const level of (m.userData.layers?.length?[m,...m.userData.layers]:[m]))for(const flag of level.children){
+   if(flag.userData.suspended){swing(flag,air,m.rotation.y,cam,projected);continue}
    const data=flag.userData.flag;if(!data)continue;
    const g=flag.geometry,pos=g.attributes.position,uv=g.attributes.uv;
    // Inverse yaw projects the shared board wind onto the rod and the
@@ -213,23 +334,25 @@ export function drape(scene,air){
    const t=air.time*3.5+data.phase;
    // A fixed top seam, travelling folds and a delayed, lighter notched hem.
    // Integrate each column downwards at constant segment length.
-   for(let j=0;j<=14;j++){
-    const u=uv.getX(j),tooth=1-Math.abs(2*((u*3)%1)-1);
-    const len=(data.length-.18*tooth-.052*sin(Math.PI*u*8)**8)/18;
-    let y=0,z=0,x=.415*(2*u-1);
-    for(let i=0;i<=18;i++){
-     const v=i/18;
+   const {widthSegments:cols,heightSegments:rows}=g.parameters;
+   for(let j=0;j<=cols;j++){
+    const u=uv.getX(j),point=Math.abs(2*u-1);
+    const hem=data.motif===1&&!data.drop?.37*(1-point):.36*point;
+    const len=(data.length-hem-.038*sin(Math.PI*u*6)**8)/rows;
+    let y=0,z=0,x=data.width*(u-.5);
+    for(let i=0;i<=rows;i++){
+     const v=i/rows;
      if(i){
-      const wave=t-v*5.2+u*(.7-2.8*along);
+      const wave=t-v*(data.drop?8.6:5.2)+u*(.7-2.8*along);
       const ripple=.19*sin(wave)+.105*sin(1.74*wave+u*3);
-      const fold=.041*sin(13*u+data.phase)+flutter*.096*sin(13*u+t*.6);
+      const fold=.083*sin(13*u+data.phase)+flutter*.096*sin(13*u+t*.6);
       const bow=(.24+.76*v)*(.93*press+.25*Math.min(0,front));
-      const dz=len*Math.max(-.064,Math.min(.88,.039+fold+bow+v*flutter*ripple));
+      const dz=len*Math.max(-.11,Math.min(.88,.039+fold+bow+v*flutter*ripple));
       const dx=len*(along*(.13+.51*v)+v*flutter*(.076*sin(t*.65-v*2)+.04*sin(wave*1.3)));
       const shorten=Math.min(1,.96*len/Math.max(.00001,Math.hypot(dx,dz)));
-      y-=Math.sqrt(len*len-(dz*dz+dx*dx)*shorten*shorten);z+=dz*shorten;x+=dx*shorten
+      y-=Math.sqrt(len*len-(dz*dz+dx*dx)*shorten*shorten);z=Math.max(-.094,z+dz*shorten);x+=dx*shorten
      }
-     pos.setXYZ(i*15+j,x,y,z)
+     pos.setXYZ(i*(cols+1)+j,x,y,z)
     }
    }
    pos.needsUpdate=true;g.computeVertexNormals()

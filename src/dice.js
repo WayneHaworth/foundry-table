@@ -29,6 +29,7 @@ function dieFace(value){
 }
 const dieGeo=new RoundedBoxGeometry(dieSize,dieSize,dieSize,5,rounding);
 const diceMaterials=values.map(dieFace),diceMeshes=[];
+for(const m of diceMaterials)m.userData.tablePiece=true;
 let handful=6,shownRoll='',soundOn=true,diceAudio,clackBuffer,lastClack=0;
 const dicePanel=$('dicePanel');
 function validateDice(data){

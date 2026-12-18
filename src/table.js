@@ -61,7 +61,8 @@ const metals=Array.from({length:31},(_,i)=>terrainMetal(i));
 let bits=[];
 const iron=0x454951,edge=0x82766c,black=0x24252b,rust=0x914734,amber=0xbc8043,green=0x32666a,cream=0xa3895c,ink=0x1d2122;
 function mesh(g,c,x,y,z,rx=0,ry=0,rz=0){
- const source=g;if(g.index)g=g.toNonIndexed();finishStock(g,c,null,source);
+ const source=g;if(g.index)g=g.toNonIndexed();const grain=Math.sin(x*53.2+y*97.5+z*25.3+c*.00017)*4617.41;
+ finishStock(g,c,null,source,grain-Math.floor(grain));
  g.rotateX(rx);g.rotateY(ry);g.rotateZ(rz);g.translate(x,y,z);
  let count=g.attributes.position.count,a=new Float32Array(count*3),rgb=new T.Color(c);
  for(let i=0;i<count;i++)rgb.toArray(a,3*i);
@@ -168,7 +169,7 @@ function pipe(){
  }
  for(let s of [-1,1]){box(s*2.25,.19,0,.75,.38,2.36,black,.072);box(s*2.25,.6,0,.54,.55,1.65,iron)}
 }
-function arch(){
+function arch(ornate=false){
  for(let k of [-1,1]){
   let x=2.68*k;
   box(x,.23,0,1.7,.46,2.3,black,.081);box(x,2.66,0,1.08,5.12,1.54,green,.095);
@@ -180,7 +181,25 @@ function arch(){
   for(let s of [-1,1])for(let i=0;i<7;i++){const arc=t=>[k*(2.22-2.22*t*t),2.25+2.54*t,s*.61];beam(arc(i/7),arc((i+1)/7),.26,iron)}
  }
  box(0,5.28,0,6.84,1.04,1.73,iron,.071);box(0,5.87,0,7.05,.21,1.98,edge);
- band(0,5.43,.88,5.86,.4);
+ if(ornate){
+  for(const sign of [-1,1]){
+   box(0,5.29,sign*.866,6.28,.742,.062,black);
+   box(0,5.29,sign*.91,6.19,.58,.058,green);
+   for(const k of [-1,1]){
+    for(const y of [4.936,5.637])box(k*1.64,y,sign*.929,3.04,.052,.062,edge);
+    for(let j=0;j<4;j++){
+     const x=k*(1.22+.51*j);
+     box(x,5.29,sign*.943,.404,.414,.059,ink);
+     for(const dy of [-.12,0,.12])box(x,5.29+dy,sign*.99,.37,.054,.068,iron)
+    }
+   }
+  }
+ }else band(0,5.43,.88,5.86,.4);
+ for(const k of [-1,1]){
+  box(k*3.419,5.29,0,.092,.81,1.48,black);
+  box(k*3.476,5.29,0,.04,.63,1.32,ornate?green:iron);
+  for(const sign of [-1,1])for(const h of [5.08,5.5])drum(k*3.506,h,sign*.55,.053,.07,cream,'x',8)
+ }
  for(let j of [-1,1]){box(j*1.35,4.71,0,.83,.21,.51,black);box(j*1.35,4.59,0,.68,.05,.42,0xfbd78b)}
 }
 function span(w){
@@ -233,6 +252,12 @@ render.shadowMap.enabled=true;
 let layout,history=[],serial=1,selected,tool='',start,drag,ghost,pending=false;
 const objs=new Map(),spans=new Map(),landings=new Map(),byId=id=>layout.pieces.find(o=>o.id===id);
 const isDeck=o=>o&&(o.kind==='deck'||o.kind==='tower');
+const floorCount=o=>o.floors??1;
+const floorHeight=(o,floor=1)=>types[o.kind][3]+(floor-1)*3;
+const floorAt=(o,y)=>T.MathUtils.clamp(1+Math.round((y-types[o.kind][3])/3),1,floorCount(o));
+function validLevel(o,n){
+ return isDeck(o)&&(n===undefined||(Number.isInteger(n)&&n>=1&&n<=floorCount(o)))
+}
 function add(kind,x,z,a=0){const o={id:serial++,kind,x,z,a};layout.pieces.push(o);return o}
 import {planner} from './layouts.js';
 function adopt(plan){
@@ -242,14 +267,14 @@ function adopt(plan){
  serial+=plan.pieces.length+plan.links.length;
  layout=plan
 }
-function generate(){adopt(layouts.initial(rnd))}
+function generate(){adopt(layouts.initial());layout.figures=formation(serial);serial+=layout.figures.length}
 function anchor(o,point){
  const p=new V(point.x-o.x,0,point.z-o.z).applyAxisAngle(new V(0,1,0),-o.a);
  const t=1/Math.max(.0001,Math.abs(p.x)/3,Math.abs(p.z)/2.5);
  if(!p.lengthSq())p.z=2.5;else p.multiplyScalar(t);
- return {id:o.id,x:p.x,z:p.z}
+ return {id:o.id,x:p.x,z:p.z,floor:floorAt(o,point.y??0)}
 }
-function end(a){let o=byId(a.id);return new V(a.x,types[o.kind][3]+.062,a.z).applyAxisAngle(new V(0,1,0),o.a).add(new V(o.x,0,o.z))}
+function end(a){let o=byId(a.id);return new V(a.x,floorHeight(o,a.floor)+.062,a.z).applyAxisAngle(new V(0,1,0),o.a).add(new V(o.x,0,o.z))}
 
 const landingGeometry=cook(()=>{
  drum(0,0,0,1.29,.086,iron,'y',16);
@@ -257,7 +282,98 @@ const landingGeometry=cook(()=>{
  for(let j=-4;j<=4;j++)box(0,.076,j*.225,2*Math.sqrt(1.12**2-(j*.225)**2),.018,.166,iron);
  for(let k=0;k<8;k++)drum(1.21*Math.cos(k*pi/4),.064,1.21*Math.sin(k*pi/4),.051,.044,amber,'y',8)
 });
+import {makeFittings,dressing} from './dress.js';
+const fittings=makeFittings({cook,box,drum,beam,band,mesh,T,iron,black,amber,edge,green,cream});
+import {suspend} from './relics.js';
+import {markScenery} from './inscriptions.js';
+import {makeStoreys} from './storeys.js';
+function turn(angle,build){
+ const first=bits.length;build();
+ if(angle)for(let i=first;i<bits.length;i++)bits[i].rotateY(angle)
+}
+const storey=makeStoreys({T,cook,box,drum,beam,mesh,turn,iron,edge,black,green,ink});
+function blockedFaces(o,floor){
+ const tall=o.kind==='tower'&&floor===1;
+  // Leave a clear bay over and under each bridge landing.
+  const occupied=new Set();
+  for(const l of layout.links)for(const a of [l.p,l.q]){
+   if(a.id!==o.id||![(a.floor??1),(a.floor??1)+1].includes(floor))continue;
+   occupied.add(Math.abs(a.x)/3>Math.abs(a.z)/2.5?(a.x>0?1:3):(a.z>0?0:2))
+  }
+  // Stairs meet a Low deck at its first floor. The top step would
+  // otherwise cut through trim hanging below that landing.
+  if(floor===1&&!tall)for(const stair of layout.pieces){
+   if(stair.kind!=='stairs')continue;
+   const dx=stair.x-2.5*Math.sin(stair.a)-o.x,dz=stair.z-2.5*Math.cos(stair.a)-o.z;
+   const x=dx*Math.cos(o.a)-dz*Math.sin(o.a),z=dx*Math.sin(o.a)+dz*Math.cos(o.a);
+   if(Math.abs(Math.abs(z)-2.5)<.45&&Math.abs(x)<2.5)occupied.add(z>0?0:2);
+   if(Math.abs(Math.abs(x)-3)<.45&&Math.abs(z)<2.1)occupied.add(x>0?1:3)
+  }
+ return occupied
+}
+function dressLevel(m,o,floor,design){
+ const mark=JSON.stringify(design);
+ if(m.userData.dressing===mark)return;
+ m.userData.dressing=mark;
+ for(const child of [...m.children])if(child.userData.decor){
+  m.remove(child);if(!child.userData.shared)child.geometry.dispose()
+ }
+ const tall=o.kind==='tower'&&floor===1;
+ const h=tall?5:3;
+ m.geometry=design.style==='arcade'?(tall?forms.tower:forms.deck):storey(design.style,h);
+ for(const part of design.parts){
+  if(part.kind==='flag'){hang(m,tall,part);continue}
+  if(part.kind==='censer'||part.kind==='swag'){suspend(m,part,h);continue}
+  const {kind,face}=part,angle=face*pi/2;
+  const trim=model(fittings[kind],o.detailKey??o.id);
+  trim.position.set(0,h-.244,(face%2?3:2.5)+.071).applyAxisAngle(new V(0,1,0),angle);
+  trim.rotation.y=angle;trim.userData.shared=trim.userData.decor=true;
+  m.add(trim)
+ }
+}
+// One roof standard per board. Keep the pole clear of off-centre
+// bridge landings and give first choice to a roof over a stair approach.
+function standardBearer(){
+ const eligible=layout.pieces.filter(o=>isDeck(o)&&floorCount(o)>1&&!blockedFaces(o,floorCount(o)).has(0));
+ const stairs=eligible.filter(o=>blockedFaces(o,1).has(0));
+ const candidates=stairs.length?stairs:eligible;
+ if(candidates.length)return candidates[(layout.detailSeed??4197)%candidates.length]
+}
+function dressStack(m,o,bearer){
+ const levels=[m,...m.userData.layers];
+ const plan=dressing(layout.detailSeed??4197,o.detailKey??o.id,levels.map((_,i)=>blockedFaces(o,i+1)),o.kind==='tower',o===bearer);
+ levels.forEach((tier,i)=>dressLevel(tier,o,i+1,plan[i]))
+}
+let ornateGate;
+function oPhase(m){return (m.userData.entry.id*2.41)%6.28}
+function dressGate(m,ornate){
+ if(m.userData.ornate===ornate)return;
+ m.userData.ornate=ornate;
+ for(const child of [...m.children])if(child.userData.decor)m.remove(child);
+ suspend(m,{kind:ornate?'censer':'swag',face:0,offset:ornate?-1.28:0,phase:oPhase(m)},5.19,true);
+ if(!ornate){m.geometry=forms.arch;return}
+ m.geometry=ornateGate??=cook(()=>arch(true));
+ for(const sign of [-1,1]){
+  const crest=model(fittings.crest,3);
+  crest.userData.shared=crest.userData.decor=true;
+  crest.position.set(0,5.63,sign*.944);crest.rotation.y=sign===1?0:pi;
+  crest.scale.setScalar(1.27);m.add(crest)
+ }
+}
+function dressTable(){
+ const bearer=standardBearer();
+ let gateIndex=layout.detailSeed??4197;
+ let wallIndex=gateIndex;
+ for(const o of layout.pieces){
+  const m=objs.get(o.id);
+  if(o.kind==='arch'){
+   const ornate=gateIndex%2===1;dressGate(m,ornate);markScenery(m,o,gateIndex++,ornate)
+  }else if(o.kind==='wall')markScenery(m,o,wallIndex++,false)
+ }
+ for(const o of layout.pieces)if(isDeck(o))dressStack(objs.get(o.id),o,bearer)
+}
 function renewBridges(){
+ dressTable();
  for(let pair of landings.values())for(let pad of pair)scene.remove(pad);
  landings.clear();
  for(let m of spans.values()){scene.remove(m);m.geometry.dispose()}spans.clear();
@@ -272,12 +388,53 @@ function renewBridges(){
 }
 function redraw(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;lights.draw(camera,aoMat)})}
 lights.bind(redraw);
+// The base and its upper storeys share geometry. Only the rods, cloth
+// and contact decals belong to individual instances.
+function releaseStorey(m){
+ for(const child of m.children){
+  if(child.userData.storey)releaseStorey(child);
+  else if(!child.userData.shared)child.geometry.dispose()
+ }
+}
+function buildFloors(m,o,animate=false){
+ const layers=m.userData.layers??=[];
+ const wanted=floorCount(o)-1;
+ while(layers.length>wanted){
+  const top=layers.pop();
+  m.remove(top);releaseStorey(top)
+ }
+ const first=layers.length;
+ while(layers.length<wanted){
+  const floor=layers.length+2;
+  const tier=model(forms.deck,(o.detailKey??o.id)+floor-1);
+  tier.position.y=floorHeight(o,floor-1);
+  tier.userData.storey=floor;tier.userData.entry=o;
+  layers.push(tier);m.add(tier)
+ }
+ if(!animate||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const fresh=layers.slice(first);
+ if(!fresh.length)return;
+ const start=performance.now();
+ function pop(now){
+  if(!m.parent)return;
+  let again=false;
+  fresh.forEach((layer,i)=>{
+   if(!layer.parent)return;
+   const t=T.MathUtils.clamp((now-start-60*i)/195,0,1);
+   layer.scale.y=1-.48*(1-t)**3+.095*Math.sin(Math.PI*t)*(1-t);
+   layer.visible=t>0;
+   if(t<1)again=true
+  });
+  redraw();if(again)requestAnimationFrame(pop)
+ }
+ pop(start)
+}
 function recollect(){
- for(let m of objs.values()){scene.remove(m);for(let c of m.children)c.geometry.dispose()}objs.clear();
+ for(let m of objs.values()){scene.remove(m);releaseStorey(m)}objs.clear();
  for(let o of layout.pieces){
-  const m=model(forms[o.kind],o.id),t=types[o.kind];m.position.set(o.x,0,o.z);m.rotation.y=o.a;m.userData.entry=o;
+  const m=model(forms[o.kind],o.detailKey??o.id),t=types[o.kind];m.position.set(o.x,0,o.z);m.rotation.y=o.a;m.userData.entry=o;
   scene.add(m);objs.set(o.id,m);
-  if(isDeck(o)){hang(m,o);for(let i of [-1,1])for(let j of [-1,1])shadow(m,i*2.54,j*2.02,2.33,2.33)}
+  if(isDeck(o)){buildFloors(m,o);for(let i of [-1,1])for(let j of [-1,1])shadow(m,i*2.54,j*2.02,2.33,2.33)}
   else shadow(m,0,0,t[1]*1.68,t[2]*1.85)
  }
  renewBridges();sync();resolveCrowding()
@@ -290,12 +447,14 @@ function storeMap(){
 function remember(snapshot){if(!snapshot)settleNow();history.push(snapshot||JSON.stringify(layout));if(history.length>40)history.shift();$('undo').disabled=false}
 function restore(data,check=false){
  if(!check)endSimulation();
+ for(const n of [data.detailSeed,data.layoutSeed])if(n!==undefined&&(!Number.isInteger(n)||n<0||n>999999))throw Error();
+ if(data.layoutSeed!==undefined&&(!Number.isInteger(data.density)||data.density<0||data.density>100))throw Error();
  if(!Array.isArray(data.pieces)||!Array.isArray(data.links)||data.pieces.length>350||data.links.length>200)throw Error();
  const ids=new Set();
- for(let o of data.pieces){if(!Object.hasOwn(types,o.kind)||!Number.isSafeInteger(o.id)||ids.has(o.id)||![o.x,o.z,o.a].every(Number.isFinite)||Math.max(Math.abs(o.x),Math.abs(o.z))>18)throw Error();ids.add(o.id)}
+ for(let o of data.pieces){if(o.detailKey!==undefined&&!Number.isSafeInteger(o.detailKey))throw Error();if(o.floors!==undefined&&(!isDeck(o)||!Number.isInteger(o.floors)||o.floors<1||o.floors>4))throw Error();if(!Object.hasOwn(types,o.kind)||!Number.isSafeInteger(o.id)||ids.has(o.id)||![o.x,o.z,o.a].every(Number.isFinite)||Math.max(Math.abs(o.x),Math.abs(o.z))>18)throw Error();ids.add(o.id)}
  for(let l of data.links){
   if(!Number.isSafeInteger(l.id)||ids.has(l.id)||l.p.id===l.q.id)throw Error();ids.add(l.id);
-  for(let p of [l.p,l.q])if(!isDeck(data.pieces.find(o=>o.id===p.id))||![p.x,p.z].every(Number.isFinite)||Math.abs(p.x)>3.01||Math.abs(p.z)>2.51)throw Error()
+  for(let p of [l.p,l.q])if(!validLevel(data.pieces.find(o=>o.id===p.id),p.floor)||![p.x,p.z].every(Number.isFinite)||Math.abs(p.x)>3.01||Math.abs(p.z)>2.51)throw Error()
  }
  validateFigures(data,ids);validateDice(data);if(check)return;
  serial=Math.max(0,...ids)+1;layout=data
@@ -320,6 +479,7 @@ function frame(){
  }else{
   camera.left=-half*w/h;camera.right=-camera.left;camera.top=half;camera.bottom=-half
  }
+ camera.userData.orbitDepth=distance;
  camera.position.setFromSphericalCoords(distance,pi/2-tilt,theta).add(focus);camera.lookAt(focus);
  camera.updateProjectionMatrix();camera.updateMatrixWorld();redraw()
 }
@@ -359,8 +519,13 @@ function ray(e){
  rc.setFromCamera({x:2*(e.clientX-r.left)/r.width-1,y:1-2*(e.clientY-r.top)/r.height},camera);
  return rc.ray.intersectPlane(plane,new V())
 }
-function pick(exact=false){
+function sceneryTargets(){
  const targets=[...objs.values(),...spans.values()];
+ for(const m of objs.values())if(m.userData.layers)targets.push(...m.userData.layers);
+ return targets
+}
+function pick(exact=false){
+ const targets=sceneryTargets();
  if(!tool&&!deploying)for(const pawn of pawns.values())targets.push(exact?pawn.mini:pawn.proxy);
  if(!deploying&&(!tool||tool==='dice'))targets.push(...diceMeshes);
  const hit=rc.intersectObjects(targets,false)[0];
@@ -379,6 +544,11 @@ function sync(){
  if(selected){
   const o=selected,t=types[o.kind],mini=o.kind==='mini',bridge=!t&&!mini;
   $('rotate').hidden=$('copy').hidden=bridge;
+  $('floorControl').hidden=!isDeck(o);
+  if(isDeck(o)){
+   $('floors').value=floorCount(o);$('floorCount').textContent=floorCount(o);
+   $('floors').setAttribute('aria-valuetext',floorCount(o)+(floorCount(o)===1?' floor, ':' floors, ')+floorHeight(o,floorCount(o))+' inches high')
+  }
   $('name').textContent=bridge?'Footbridge':mini?assets.get(o.asset).name:t[0];
   if(bridge){
    const a=end(o.p),b=end(o.q);$('dims').textContent=a.distanceTo(b).toFixed(2)+' in span';
@@ -387,7 +557,7 @@ function sync(){
    const deg=((o.a+(mini?yaw(o.site):0))*180/pi%360+360)%360;
    $('turn').value=deg;$('angle').textContent=deg.toFixed(1)+'°';
    if(mini)$('dims').textContent=describe(o);else{
-   $('dims').textContent=t.slice(1,4).join(' × ')+' in';
+   $('dims').textContent=[t[1],t[2],floorHeight(o,floorCount(o))].join(' × ')+' in';
    const c=new T.Group();c.position.set(o.x,.054,o.z);c.rotation.y=o.a;
    for(let i of [-1,1])for(let j of [-1,1]){
     const x=i*(t[1]/2+.27),z=j*(t[2]/2+.27);
@@ -498,7 +668,7 @@ canvas.onpointermove=e=>{
   theta=drag.theta-dx*.007;tilt=Math.min(pi/2-.001,Math.max(.16,drag.tilt+dy*.006));frame()
  }else if(drag.action==='pan'&&drag.f){
   let q=ray(e);if(drag.screen)q=rc.ray.intersectPlane(drag.screen,new V());
-  if(q){focus.add(drag.f.clone().sub(q));focus.y=T.MathUtils.clamp(focus.y,0,9);frame()}
+  if(q){focus.add(drag.f.clone().sub(q));focus.y=T.MathUtils.clamp(focus.y,0,16);frame()}
  }else if(drag.action==='carry'&&selected){
   if(!drag.moved&&Math.hypot(dx,dy)<3)return;
   const s=surface(e,selected.asset);if(!drag.moved)grab(e);
@@ -540,10 +710,43 @@ canvas.onwheel=e=>{
  const p=hit?.point||floor;
  if(p&&p.distanceTo(focus)<Math.max(60,80/zoom)){
   focus.lerp(p,1-zoom/next);
-  focus.y=T.MathUtils.clamp(focus.y,0,9)
+  focus.y=T.MathUtils.clamp(focus.y,0,16)
  }
  zoom=next;frame();
  if(deploying||tool)updatePreview(e)
+};
+const floorSlider=$('floors');
+let floorGesture=null;
+floorSlider.onpointerdown=()=>{floorGesture={piece:selected,recorded:false}};
+floorSlider.onpointerup=floorSlider.onpointercancel=floorSlider.onblur=()=>{floorGesture=null};
+floorSlider.oninput=()=>{
+ const o=selected,wanted=+floorSlider.value;
+ if(!isDeck(o)||drag||floorCount(o)===wanted)return;
+ settleNow();
+ const before=JSON.stringify(layout),previous=floorCount(o);
+ // Existing landings stay on their level. Move only those losing their
+ // support. Reject a collapse if it would stack two bases on one spot.
+ const shifted=[];
+ const clampFloor=site=>{
+  if(site.id===o.id&&site.floor>wanted){
+   shifted.push([site,site.floor]);site.floor=wanted
+  }
+ };
+ const onDeck=layout.figures.filter(f=>f.site.type==='deck'&&f.site.id===o.id);
+ const standing=onDeck.filter(f=>assets.has(f.asset)&&roomFor(f));
+ o.floors=wanted;
+ for(const l of layout.links){clampFloor(l.p);clampFloor(l.q)}
+ for(const f of onDeck)clampFloor(f.site);
+ if(standing.some(f=>!roomFor(f))){
+  for(const [site,floor] of shifted)site.floor=floor;
+  o.floors=previous;floorSlider.value=previous;
+  hint.textContent='Move the miniature clear before changing these floors.';return
+ }
+ if(floorGesture?.piece!==o||!floorGesture.recorded)remember(before);
+ if(floorGesture?.piece===o)floorGesture.recorded=true;
+ buildFloors(objs.get(o.id),o,true);
+ if(shifted.length)renewBridges();else dressTable();
+ sync();resolveCrowding();resettleDice();storeMap()
 };
 $('turn').onpointerdown=()=>remember();
 $('turn').oninput=()=>{if(selected?.kind){tryRotate(Number($('turn').value)*pi/180-(selected.kind==='mini'?yaw(selected.site):0))}};
@@ -562,6 +765,7 @@ $('copy').onclick=()=>{
  if(o.kind==='mini')return duplicate(o);
  remember();
  selected=add(o.kind,clamp(o.x+(o.x<14?2:-2)),clamp(o.z+1.34),o.a);
+ if(isDeck(o))selected.floors=floorCount(o);
  recollect();storeMap()
 };
 $('top').onclick=()=>{
@@ -572,10 +776,16 @@ for(let k of ['measure','bridge'])$(k).onclick=()=>setTool(tool===k?'':k);
 const layouts=planner(types,anchor,plan=>{
  remember();const team=layout.figures;
  for(const o of team)relocate(o,ground(pose(o.site).p));
- adopt(plan);layout.figures=team;setTool();recollect();storeMap()
+ adopt(plan);
+ if(team.length)layout.figures=team;
+ else{layout.figures=formation(serial);serial+=layout.figures.length}
+ setTool();recollect();storeMap();resumeCase()
+},()=>layout,seed=>{
+ if(!layout||drag||seed===(layout.detailSeed??4197))return;
+ remember();layout.detailSeed=seed;dressTable();redraw();storeMap()
 });
 $('clear').onclick=()=>{remember();layout={pieces:[],links:[],figures:[],dice:[]};setTool();recollect();storeMap()};
-$('undo').onclick=()=>{if(history.length){restore(JSON.parse(history.pop()));setTool();recollect();storeMap()}};
+$('undo').onclick=()=>{if(history.length){restore(JSON.parse(history.pop()));setTool();recollect();layouts.current();storeMap()}};
 
 // A reversible low-angle camera. Entering this view never overwrites the saved lens.
 let previousView=null;
@@ -584,7 +794,7 @@ let focusTimer;
 function chooseFocus(e,frameIt){
  if(!lights.lens?.active)return;
  const floor=ray(e);
- const hit=rc.intersectObjects([...objs.values(),...spans.values(),...diceMeshes,...[...pawns.values()].map(o=>o.mini),mat],false)[0];
+ const hit=rc.intersectObjects([...sceneryTargets(),...diceMeshes,...[...pawns.values()].map(o=>o.mini),mat],false)[0];
  if(!hit)return;
  const p=hit.point;
  lights.lens.focus.copy(p);
@@ -660,20 +870,19 @@ $('watch').onclick=async()=>{
  setTool();const token=loading;
  hint.textContent='Opening Furnace Watch…';
  try{
-  await getGuard();if(token!==loading)return;
+  await loadPatrol();if(token!==loading)return;
   const piece=(id,kind,x,z,a=0)=>({id,kind,x,z,a});
   const pieces=[piece(1,'deck',-8.3,6.8,-.04),piece(2,'deck',8.65,6.8,.24),piece(3,'deck',-8.3,-10.25,-.07),
    piece(4,'arch',-.47,-1.5,.015),piece(5,'tank',10.8,-9.1,.09),piece(6,'wall',-12.7,.55,-.035),piece(7,'wall',4.1,-10.1,.21)];
   const links=[{id:8,p:{id:1,x:0,z:-2.5},q:{id:3,x:0,z:2.5}}];
-  const figures=[[-2.47,10.52],[-.25,10.15],[2.03,9.68],[-1.35,12.8],[1,12.46],[3.4,12.19]].map(([x,z],i)=>
-   ({id:i+9,kind:'mini',site:{type:'mat',x,z},a:Math.PI+(i-2)*.085,asset:guardId}));
-  figures.push({id:15,kind:'mini',site:{type:'deck',id:3,x:0,z:-.47},a:.27,asset:guardId});
+  const figures=formation(9,0,11.4);
   remember();restore({pieces,links,figures,dice:[]});setTool();recollect();storeMap();
   showcase()
  }catch(err){console.error(err);hint.textContent='Could not open Furnace Watch.'}
 };
 
 window.onkeydown=e=>{
+ if(e.target.matches?.('#layoutSeed,#detailSeed'))return;
  if(e.key==='Alt'&&(deploying||drag?.action==='carry'))e.preventDefault();
  if(drag){if(e.key==='Escape'&&(drag.action==='carry'||drag.action==='throw'))finishDrag();return}
  let k=e.key.toLowerCase();

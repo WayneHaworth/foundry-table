@@ -18,8 +18,9 @@ assign([0x827c6e],.87,0,0); // cast concrete
 assign([0x873630],.94,0,0); // fabric
 assign([0xff952e,0xfbd78b],.27,0,0,1);
 
-export function finishStock(g,hex,raw,source=g){
+export function finishStock(g,hex,raw,source=g,part=0){
  const n=g.attributes.position.count,s=new Float32Array(n*4),trim=new Float32Array(n*4);
+ const seeds=new Float32Array(n);
  const uv=g.attributes.uv,params=source.parameters||{},kind=source.type;
  const {width:w,height:h,depth:d}=params;
  const base=stock.get(hex)||[.62,.12,.4,0];
@@ -28,6 +29,7 @@ export function finishStock(g,hex,raw,source=g){
   const offset=i*4,j=i*12+9;
   const spec=raw?stock.get((raw[j]<<16)|(raw[j+1]<<8)|raw[j+2]):base;
   s.set(spec||base,offset);
+  seeds[i]=raw?(raw[j]*.157+raw[j+1]*.033+raw[j+2]*.07)%1:part;
   // Store metric, face-centred coordinates before baking mesh transforms.
   // Measuring in inches keeps a chip the same size on a pillar or a rivet.
   if(kind==='BoxGeometry'||kind==='RoundedBoxGeometry'){
@@ -38,6 +40,7 @@ export function finishStock(g,hex,raw,source=g){
    trim[offset+1]=(uv.getY(i)-.5)*h;trim[offset+2]=20;trim[offset+3]=h*.5
   }else{trim[offset+2]=trim[offset+3]=20}
  }
+ g.setAttribute('stockSeed',new T.BufferAttribute(seeds,1));
  g.setAttribute('finish',new T.BufferAttribute(s,4));
  g.setAttribute('trim',new T.BufferAttribute(trim,4))
 }
@@ -54,6 +57,29 @@ function noiseVolume(){
  return t
 }
 const volume=noiseVolume();
+// A repeatable physical scratch tile. A light lip follows each dark score.
+// Hardware mipmaps handle the transition from a groove to a single glint.
+function scores(){
+ const canvas=document.createElement('canvas');canvas.width=canvas.height=768;
+ const c=canvas.getContext('2d');c.fillStyle='#808080';c.fillRect(0,0,768,768);
+ let state=71461;const rnd=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+ for(let i=0;i<840;i++){
+  const l=4+108*rnd()**4,x=l+3+(762-2*l)*rnd(),y=l+3+(762-2*l)*rnd();
+  c.save();c.translate(x,y);c.rotate(3.14*rnd());
+  const w=.45+rnd()*.94;
+  for(let j=0;j<(i%7?1:5);j++){
+   c.translate(0,j?rnd()*2:0);
+   const bend=rnd()*3-1.5;
+   for(let sign of [-1,1]){
+    c.beginPath();c.moveTo(-l*.5,sign*w*.48);c.quadraticCurveTo(0,bend+sign*w*.48,l*.5,sign*w*.48);
+    c.strokeStyle=sign<0?'#191919':'#eeeeee';c.lineWidth=w;c.globalAlpha=.2+rnd()*.64;c.stroke()
+   }
+  }
+  c.restore()
+ }
+ const t=new T.CanvasTexture(canvas);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;return t
+}
+const scratch=scores();
 const detail=`
  uniform highp sampler3D pits;
  varying vec3 localSpot;
@@ -67,9 +93,10 @@ const detail=`
  }`;
 function start(s,terrain){
  s.uniforms.pits={value:volume};
- const attrs=terrain?'varying vec4 patina;varying vec4 border;':'';
- s.vertexShader='varying vec3 localSpot;'+attrs+(terrain?'attribute vec4 finish;attribute vec4 trim;':'')+'\n'+s.vertexShader.replace('#include <begin_vertex>',
- '#include <begin_vertex>\nlocalSpot=position;'+(terrain?'patina=finish;border=trim;':''));
+ if(terrain)s.uniforms.scores={value:scratch};
+ const attrs=terrain?'varying vec4 patina;varying vec4 border;varying float grainSeed;':'';
+ s.vertexShader='varying vec3 localSpot;'+attrs+(terrain?'attribute vec4 finish;attribute vec4 trim;attribute float stockSeed;':'')+'\n'+s.vertexShader.replace('#include <begin_vertex>',
+ '#include <begin_vertex>\nlocalSpot=position;'+(terrain?'patina=finish;border=trim;grainSeed=stockSeed;':''));
  s.fragmentShader=s.fragmentShader.replace('void main() {',attrs+detail+'\nvoid main() {')
 }
 export function terrainMetal(variant){
@@ -80,37 +107,61 @@ export function terrainMetal(variant){
    reflectedLight.directSpecular/=1.+1.65*reflectedLight.directSpecular;
    #include <lights_fragment_end>`);
   s.uniforms.wearOrigin={value:new T.Vector3(11.73*variant,4.87*variant,17.37*variant)};
-  s.fragmentShader='uniform vec3 wearOrigin;\n'+s.fragmentShader;
+  s.fragmentShader='uniform vec3 wearOrigin;uniform sampler2D scores;\n'+s.fragmentShader;
   s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-   vec3 loc=localSpot+wearOrigin;
-   vec4 broad=texture(pits,loc*.026);
-   vec4 flakes=texture(pits,loc*.145);
-   vec4 grit=texture(pits,loc*.673);
-   float pitsField=.45*broad.r+.32*flakes.r+.23*grit.r;
+   vec3 loc=localSpot+wearOrigin+grainSeed*vec3(26.1,17.4,11.53);
+   vec3 panelDX=dFdx(localSpot),panelDY=dFdy(localSpot);
+   float pitch=max(.00001,min(length(panelDX),length(panelDY)));
+   float closeUp=1.-smoothstep(.005,.029,pitch);
+   vec4 broad=texture(pits,loc*.031);
+   vec4 flakes=texture(pits,loc*.179);
+   vec4 grit=texture(pits,loc*.747);
+   vec4 fine=vec4(.5);
+   float score=0.;
+   if(closeUp>.001){
+    fine=mix(fine,textureLod(pits,loc*2.83,max(0.,log2(pitch*181.))),closeUp);
+    mat3x2 plane=mat3x2(1.,.27,-.28,1.,.66,-.84);
+    score=closeUp*(textureGrad(scores,plane*loc*.41,plane*panelDX*.41,plane*panelDY*.41).r-.502);
+   }
    float edgeDist=min(border.z-abs(border.x),border.w-abs(border.y));
-   float rim=1.-smoothstep(.0,.033+fwidth(edgeDist)*.65,edgeDist);
-   float chip=rim*smoothstep(.32,.64,.53*flakes.b+.47*grit.g)*min(1.,patina.z*1.75);
-   float oxide=smoothstep(.594,.76,pitsField)*patina.z*(1.-.68*chip);
+   float rim=1.-smoothstep(.0,.028+fwidth(edgeDist)*.6,edgeDist);
+   float small=.60*(grit.r-.5)+.40*(fine.b-.5);
+   float scar=.42*broad.r+.32*flakes.r+.17*grit.r+.09*fine.b;
+   float attack=scar+.042*rim+.026*(flakes.g-.5);
+   float chip=rim*smoothstep(.29,.63,.59*flakes.b+.41*grit.g+small*.24)*min(1.,patina.z*1.65);
+   float undercoat=smoothstep(.602,.65,attack)*patina.z;
+   float oxide=smoothstep(.63,.69,attack)*patina.z;
+   float bare=max(.86*chip,undercoat*.88)*(1.-oxide);
    float dust=(1.-smoothstep(.0,.76,localSpot.y))*(.15+.27*broad.b);
+   float pitsInSteel=smoothstep(.71,.92,grit.a*.48+fine.a*.52);
    vec3 coat=diffuseColor.rgb;
-   coat*=.82+.26*broad.g+.10*grit.b;
-   // Bare metal reflects more light than its oxidised or painted counterparts.
+   coat*=.78+.29*broad.g+.12*flakes.a+small*.24+.25*(fine.g-.5);
    coat=mix(coat,coat*1.45+vec3(.039,.044,.052),patina.y);
-   coat=mix(coat,vec3(.39,.409,.43),chip*.82);
-   coat=mix(coat,mix(vec3(.076,.023,.009),vec3(.395,.109,.026),flakes.g),oxide);
+   coat=mix(coat,vec3(.38,.393,.41)*(.56+.68*grit.b),bare);
+   vec3 rust=mix(vec3(.039,.012,.006),vec3(.34,.101,.027),smoothstep(.19,.86,flakes.g*.32+grit.g*.46+fine.r*.22));
+   coat=mix(coat,rust,oxide);
+   coat*=1.-pitsInSteel*(.12+.47*oxide);
+   coat+=score*(.22*coat+vec3(.027))*(1.-oxide)*patina.z;
    coat=mix(coat,coat*.50+vec3(.025,.016,.009),dust);
-   diffuseColor.rgb=coat;
-   float raised=grit.r*(.00065+.0019*oxide+.0011*(1.-patina.z))+
-    flakes.g*.0012+oxide*.0025-chip*.002;
+   diffuseColor.rgb=max(coat,vec3(.001));
+   float raised=grit.r*(.0014+.002*oxide)+fine.r*(.00078+.0011*oxide)+score*.0016
+    +oxide*.0024-undercoat*.0019-bare*.0013-pitsInSteel*.0017;
    `).replace('#include <roughnessmap_fragment>',`
-   float micro=(flakes.a-.5)*.18+(grit.g-.5)*.10+(broad.g-.5)*.2;
-   float roughnessFactor=clamp(mix(mix(patina.x,.31,chip),.89,oxide)+micro+dust*.32,.26,.96);
+   float micro=(flakes.a-.5)*.18+(grit.g-.5)*.13+(broad.g-.5)*.2+(fine.r-.5)*.14;
+   float roughnessFactor=clamp(mix(mix(patina.x,.30,bare),.87,oxide)+micro+dust*.32-score*.16,.245,.96);
    `).replace('#include <metalnessmap_fragment>',`
-   float metalnessFactor=mix(patina.y,.945,chip)*(1.-oxide)*(1.-dust*.63);
+   float metalnessFactor=mix(patina.y,.945,bare)*(1.-oxide)*(1.-dust*.63);
    `).replace('#include <normal_fragment_maps>',`
    normal=grainNormal(normal,raised);
    `).replace('#include <emissivemap_fragment>',`
-   totalEmissiveRadiance+=patina.w*vec3(5.2,.69,.012)*(.76+.44*broad.b);
+   vec3 lampPower=vec3(1.);
+   #ifdef FOUNDRY_CLOCK
+    if(patina.w>.0){
+     lampPower=circuit(${variant}.0,localSpot.xz);
+     diffuseColor.rgb*=mix(vec3(.047,.065,.084),vec3(1.),min(lampPower,vec3(1.)));
+    }
+   #endif
+   totalEmissiveRadiance+=patina.w*lampPower*vec3(5.2,.69,.012)*(.76+.44*broad.b);
    `)
  };
  return m

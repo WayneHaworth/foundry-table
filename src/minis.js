@@ -1,62 +1,67 @@
 
-// A single indexed mesh and embedded PNG maps, as written by the workbench.
+import {dressBase} from './basing.js';
+// A single indexed mesh and embedded maps, as written by the workbench.
 const assets=new Map(),pawns=new Map(),up=new V(0,1,0),inch=1000/25.4;
 let deploying=null,loading=0,incoming=null;
-const guardId=$('guardData').dataset.id;
-let storedGuard;
-async function guardBlob(){
- const src=$('guardData').dataset.src;
- if(!storedGuard&&src){
-  const packed=$('guardData').dataset.packed;
-  let file;
-  if(packed&&window.DecompressionStream){
-   try{
-    const response=await fetch(packed);
-    if(!response.ok)throw Error('Packed Warden unavailable');
-    const bytes=await response.blob();
-    const header=new Uint8Array(await bytes.slice(0,2).arrayBuffer());
-    // Some hosts automatically decode gzip in transit.
-    file=header[0]===31&&header[1]===139
-     ?await new Response(bytes.stream().pipeThrough(new DecompressionStream('gzip'))).blob()
-     :bytes
-   }catch{file=null}
-  }
-  if(!file){
-   const response=await fetch(src);
-   if(!response.ok)throw Error('Could not load Warden');
-   file=await response.blob()
-  }
-  if(await caseId(file)!==guardId)throw Error('Incomplete Warden');
-  storedGuard=file
+
+const specialists=new Map(JSON.parse($('squadData').textContent).map(record=>[record.id,record]));
+$('squadData').textContent='';
+for(const record of specialists.values())$('place'+record.name.replaceAll(' ','')).onclick=()=>deploy(record);
+// The offline edition embeds the same gzip bytes that Pages serves separately.
+const loads=new Map();
+function specialist(id){
+ if(assets.has(id))return Promise.resolve(assets.get(id));
+ if(!loads.has(id))loads.set(id,loadFigure(specialists.get(id)).finally(()=>loads.delete(id)));
+ return loads.get(id)
+}
+async function loadFigure(record){
+ let file;
+ if(record.src){
+  const res=await fetch(record.src);
+  if(!res.ok)throw Error('Missing '+record.name);
+  file=await res.blob()
+ }else{
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(record.packed):Uint8Array.from(atob(record.packed),c=>c.charCodeAt(0));
+  file=new Blob([bytes])
  }
- if(!storedGuard){
-  const raw=$('guardData').textContent;
-  const chunks=[];
-  for(let i=0;i<raw.length;i+=262144){
-   const part=raw.slice(i,i+262144);
-   if(Uint8Array.fromBase64)chunks.push(Uint8Array.fromBase64(part));
-   else{
-    const binary=atob(part),buf=new Uint8Array(binary.length);
-    for(let j=0;j<binary.length;j++)buf[j]=binary.charCodeAt(j);
-    chunks.push(buf)
+ const header=new Uint8Array(await file.slice(0,2).arrayBuffer());
+ if(header[0]===31&&header[1]===139)file=await new Response(file.stream().pipeThrough(new DecompressionStream('gzip'))).blob();
+ if(await caseId(file)!==record.id)throw Error('Incomplete '+record.name);
+ return prepare(file,record.name,record.id)
+}
+const squadIds=new Map([...specialists.values()].map(r=>[r.name,r.id]));
+const loadPatrol=()=>Promise.all([...specialists.keys()].map(specialist));
+// Centre spacing is in inches. Leave gaps for the muzzles of both long rifles.
+function formation(first,cx=0,cz=14.15){
+ return [
+  ['Sergeant',0,.58,.13],['Rifleman',1.68,.76,.32],['Rifleman Kneeling',-1.68,.83,.14],
+  ['Drum Gunner',-2.52,-.76,.15],['Rifleman Aiming',-.84,-.9,.33],
+  ['Lookout',.84,-.85,.26],['Grenadier',2.52,-.72,-.15]
+ ].map(([name,x,z,a],i)=>({id:first+i,kind:'mini',site:{type:'mat',x:cx+x,z:cz+z},a,asset:squadIds.get(name)}))
+}
+$('regroup').onclick=async()=>{
+ if(drag)return;
+ setTool();const token=loading;
+ hint.textContent='Gathering the Tithe Guard…';
+ try{
+  await loadPatrol();if(token!==loading||drag)return;
+  const wanted=new Set(specialists.keys());
+  const others=layout.figures.filter(o=>!wanted.delete(o.asset));
+  if(others.length+specialists.size>350){hint.textContent='No room for more figures.';return}
+  let group;
+  for(const cz of [14.15,11,8,5,2,-1,-4,-7,-10,-13,-15]){
+   for(const cx of [0,-4,4,-8,8,-12,12]){
+    const row=formation(serial,cx,cz);
+    if(row.every(o=>roomFor(o,false,others)&&!layout.dice.some(d=>Math.hypot(o.site.x-d.p[0],o.site.z-d.p[2])<1.2))){
+     group=row;break
+    }
    }
+   if(group)break
   }
-  storedGuard=new Blob(chunks,{type:'model/gltf-binary'});
-  $('guardData').textContent=''
- }
- return storedGuard
-}
-let guardReady;
-function getGuard(){
- if(!guardReady)guardReady=guardBlob().then(blob=>prepare(blob,'Warden · Tithe Guard',guardId)).catch(e=>{guardReady=null;throw e});
- return guardReady
-}
-$('placeGuard').onclick=()=>deploy({id:guardId});
-$('getGuard').onclick=async()=>{
- const a=document.createElement('a');a.download='Warden - Tithe Guard.glb';
- if($('guardData').dataset.src){a.href=$('guardData').dataset.src;a.click();return}
- a.href=URL.createObjectURL(await guardBlob());a.click();
- setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  if(!group){hint.textContent='Clear a little more space on the mat to regroup.';return}
+  remember();serial+=group.length;
+  layout.figures=[...others,...group];sync();storeMap()
+ }catch(err){console.error(err);hint.textContent='Could not load the squad. Check your connection and retry.'}
 };
 async function prepare(blob,label,id){
  if(!blob||blob.size>250000000)throw Error('Missing or oversized miniature');
@@ -65,7 +70,7 @@ async function prepare(blob,label,id){
  const buf=await blob.arrayBuffer(),header=new DataView(buf),n=header.getUint32(12,true),offset=28+n;
  if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||n>500000)throw Error('Invalid GLB');
  const d=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n))),modelName=d.nodes[0].name;
- if(!['Warden','Vesper','Toll','Cinder'].includes(modelName)||d.meshes.length!==1)throw Error('Not a Foundry miniature');
+ if(!['Warden','Vesper','Toll','Cinder','Marshal','Gunner','Lock Sergeant','Lock Rifleman','Lock Rifleman Aiming','Lock Rifleman Kneeling','Lock Lookout','Lock Grenadier','Lock Drum Gunner'].includes(modelName)||d.meshes.length!==1)throw Error('Not a Foundry miniature');
  function bytes(i){
   const v=d.bufferViews[i],start=offset+(v.byteOffset??0);
   if(!Number.isSafeInteger(start)||start<offset||!Number.isSafeInteger(v.byteLength)||v.byteLength<1||start+v.byteLength>buf.byteLength)throw Error();
@@ -88,13 +93,16 @@ async function prepare(blob,label,id){
  async function texture(i){
   const img=d.images[i];if(!img)return null;
   const [start,length]=bytes(img.bufferView);
-  const bitmap=await createImageBitmap(blob.slice(start,start+length,'image/png'),{resizeWidth:2048,resizeHeight:2048,resizeQuality:'high',colorSpaceConversion:'none',premultiplyAlpha:'none'});
+  const size=modelName.startsWith('Lock ')?[1024,modelName==='Lock Sergeant'?4096:2048,modelName==='Lock Sergeant'?2048:1024][i]:['Marshal','Gunner'].includes(modelName)?256:2048;
+  const bitmap=await createImageBitmap(blob.slice(start,start+length,img.mimeType==='image/jpeg'?'image/jpeg':'image/png'),{resizeWidth:size,resizeHeight:size,resizeQuality:'high',colorSpaceConversion:'none',premultiplyAlpha:'none'});
   const t=new T.Texture(bitmap);t.flipY=false;t.anisotropy=4;
   if(i===1)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t
  }
  const aoMap=await texture(0),map=await texture(1),orm=await texture(2);
  const mat=new T.MeshStandardMaterial({color:map?0xffffff:0xbfb8ad,map,aoMap,aoMapIntensity:.84,metalnessMap:orm,roughnessMap:orm,metalness:orm?1:0,roughness:orm?1:.6});
+ mat.userData.miniature=true;
  const asset={id,name:(label||modelName).slice(0,60),geom,mat,blob,h,r};
+ if(specialists.has(id))dressBase(asset,specialists.get(id).name);
  assets.set(id,asset);return asset
 }
 function validateFigures(data,ids){
@@ -112,7 +120,7 @@ function validateFigures(data,ids){
   }else{
    if(![s.x,s.z].every(Number.isFinite)||Math.max(Math.abs(s.x),Math.abs(s.z))>18)throw Error();
    if(s.type==='pad'){if(!data.links.some(l=>l.id===s.id)||!['p','q'].includes(s.end))throw Error()}
-   else if(s.type==='deck'){if(!isDeck(data.pieces.find(p=>p.id===s.id)))throw Error()}
+   else if(s.type==='deck'){if(!validLevel(data.pieces.find(p=>p.id===s.id),s.floor))throw Error()}
    else if(s.type!=='mat')throw Error()
   }
   ids.add(o.id)
@@ -131,7 +139,7 @@ function pose(site){
  if(s.type==='mat')p=new V(s.x,.009,s.z);
  if(s.type==='deck'){
   const d=byId(s.id);q.setFromAxisAngle(up,d.a);
-  p=new V(s.x,types[d.kind][3]+.029,s.z).applyQuaternion(q).add(new V(d.x,0,d.z))
+  p=new V(s.x,floorHeight(d,s.floor)+.029,s.z).applyQuaternion(q).add(new V(d.x,0,d.z))
  }
  if(s.type==='pad'||s.type==='bridge'){
   const l=layout.links.find(l=>l.id===s.id);
@@ -155,9 +163,11 @@ function surface(e,asset,at,radius){
   const hit=(n,p)=>cast.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(n,p),new V());
   for(const o of layout.pieces){
    if(!isDeck(o))continue;
-   const a=new V(o.x,types[o.kind][3]+.029,o.z),p=hit(up,a);if(!p)continue;
-   const t=p.clone().sub(a).applyAxisAngle(up,-o.a);
-   if(Math.abs(t.x)<=3&&Math.abs(t.z)<=2.5)hits.push([p,{type:'deck',id:o.id,x:limit(t.x,3-r),z:limit(t.z,2.5-r)}])
+   for(let floor=floorCount(o);floor>=1;floor--){
+    const a=new V(o.x,floorHeight(o,floor)+.029,o.z),p=hit(up,a);if(!p)continue;
+    const t=p.clone().sub(a).applyAxisAngle(up,-o.a);
+    if(Math.abs(t.x)<=3&&Math.abs(t.z)<=2.5)hits.push([p,{type:'deck',id:o.id,floor,x:limit(t.x,3-r),z:limit(t.z,2.5-r)}])
+   }
   }
   for(const l of layout.links){
    for(const k of ['p','q']){
@@ -176,7 +186,7 @@ function surface(e,asset,at,radius){
  // A base on a deck must clear the raised steel rim of each landing.
  if(s?.type==='deck'){
   for(const l of layout.links)for(const pad of [l.p,l.q]){
-   if(pad.id!==s.id)continue;
+   if(pad.id!==s.id||(pad.floor??1)!==(s.floor??1))continue;
    const dx=s.x-pad.x,dz=s.z-pad.z,d=Math.hypot(dx,dz);
    if(d>=r+1.29)continue;
    const push=(r+1.29)/Math.max(d,.001);
@@ -196,6 +206,7 @@ const proxyMat=new T.MeshBasicMaterial({visible:false});
 function createPawn(asset){
  const g=new T.Group(),mini=new T.Mesh(asset.geom,asset.mat),proxy=new T.Mesh(bodyGeom,proxyMat),ring=new T.Mesh(ringGeom,ringMat),shade=new T.Mesh(footGeom,aoMat);
  mini.scale.setScalar(inch);mini.castShadow=mini.receiveShadow=true;
+ if(asset.debris)mini.add(asset.debris.clone());
  proxy.scale.set(asset.r,asset.h,asset.r);ring.scale.setScalar(asset.r+.06);ring.position.y=.024;
  shade.scale.setScalar(asset.r*3.5);shade.position.y=.008;
  g.add(mini,proxy,ring,shade);scene.add(g);
@@ -223,7 +234,7 @@ function syncPawns(){
 }
 const miniSites={mat:'Mat',bridge:'Bridge',pad:'Landing',deck:'Platform'};
 function describe(o){
- return (tipped(o)?'Fallen  ·  ':'')+(o.site.type==='deck'?types[byId(o.site.id).kind][0]:miniSites[o.site.type])+'  ·  '+pose(o.site).p.y.toFixed(2)+' in'
+ return (tipped(o)?'Fallen  ·  ':'')+(o.site.type==='deck'?types[byId(o.site.id).kind][0]+' · Floor '+(o.site.floor??1):miniSites[o.site.type])+'  ·  '+pose(o.site).p.y.toFixed(2)+' in'
 }
 function yaw(site){const v=new V(0,0,1).applyQuaternion(pose(site).q);return Math.atan2(v.x,v.z)}
 function relocate(o,site){
@@ -246,7 +257,7 @@ function duplicate(o){
   s.t=T.MathUtils.clamp(s.t+(s.t>.5?-step:step),0,1)
  }else if(s.type==='pad'){
   const a=layout.links.find(l=>l.id===s.id)[s.end];
-  s.type='deck';s.id=a.id;s.x=a.x;s.z=a.z;
+  s.type='deck';s.id=a.id;s.floor=a.floor??1;s.x=a.x;s.z=a.z;
   if(Math.abs(a.x)>2.99)s.x-=Math.sign(a.x)*2.1;else s.z-=Math.sign(a.z)*2.1;
   delete s.end
  }
@@ -284,9 +295,9 @@ $('minis').onclick=async()=>{
  setTool();$('casePanel').hidden=false;$('minis').classList.add('on');$('minis').setAttribute('aria-expanded','true');
  const roster=$('roster');roster.replaceChildren();$('caseMsg').textContent='Opening…';
  let list=[];
- try{list=(await caseList()).filter(l=>l.id!==guardId);$('caseMsg').textContent=''}
- catch{$('caseMsg').textContent='You can still place the Warden or import a saved model here.'}
- for(const a of assets.values())if(a.id!==guardId&&!list.some(l=>l.id===a.id))list.push(a);
+ try{list=(await caseList()).filter(l=>!specialists.has(l.id));$('caseMsg').textContent=''}
+ catch{$('caseMsg').textContent='You can still place the Tithe Guard or import a saved model here.'}
+ for(const a of assets.values())if(!specialists.has(a.id)&&!list.some(l=>l.id===a.id))list.push(a);
  if(list.length)$('caseMsg').textContent='Choose a model, then click the board.';
  for(const a of list.sort((a,b)=>b.date-a.date)){
   const btn=document.createElement('button'),meta=document.createElement('small');
@@ -296,13 +307,13 @@ $('minis').onclick=async()=>{
  }
 };
 async function persist(a){
- if(a.id===guardId)return true;
+ if(specialists.has(a.id))return true;
  try{await casePut(a.id,a.name,a.blob);return true}catch{return false}
 }
 async function deploy(record,drop){
  setTool();const token=loading;const job=incoming={drop};sync();
  try{
-  const a=record.id===guardId?await getGuard():assets.get(record.id)||await prepare(record.blob||await caseRead(record.id),record.name,record.id);
+  const a=specialists.has(record.id)?await specialist(record.id):assets.get(record.id)||await prepare(record.blob||await caseRead(record.id),record.name,record.id);
   if(record.blob)a.temporary=!(await persist(a));
   if(token!==loading)return;
   incoming=null;deploying={kind:'mini',id:-1,asset:a.id,a:0};
@@ -315,7 +326,7 @@ async function deploy(record,drop){
  }catch(err){
   if(token!==loading)return;
   incoming=null;sync();
-  hint.textContent=record.id===guardId?'Warden could not load. Try reopening the table.':'Choose a .glb saved with S in Foundry. For the included Warden, open Miniatures.'
+  hint.textContent=specialists.has(record.id)?'Could not load '+record.name+'. Check your connection and try again.':'Choose a GLB saved in Foundry.'
  }
 }
 function fileMini(blob,e){return deploy({name:blob.name.replace(/\.glb$/i,''),blob},e)}
@@ -324,13 +335,33 @@ $('glb').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)fileMini(
 window.ondragover=e=>e.preventDefault();
 window.ondrop=e=>{e.preventDefault();const f=e.dataTransfer.files[0];if(f)openFile(f,e)};
 const unique=data=>[...new Set(data.figures.map(o=>o.asset))];
+// Migrate only retired stock IDs in browser layouts. Portable saves and
+// individually painted GLBs still supply their own geometry and textures.
+const factoryUpdates=new Map([
+ ['985b20e25f70797924dc9523dded10beedb46cd1cf1e439037ee9604280eb8e7','Rifleman'],
+ ['ae04bc122d61b133e4d0caf3fbd691d57e06a6bfa6c48baed2e4c988683055f2','Rifleman'],
+ ['de1e563031b6d0a1d98c23e491950c7a268c59574a2726cd32b30ee8a984114c','Sergeant'],
+ ['37f3d4422b8d259de4ba05513c011c3d3eb45a5afd8bc19086ff12e514a65acc','Sergeant'],
+ ['f24c8cba28be9bc548a8c2eab78cc90015507e066f640a5d3038cfb2ebf847f5','Drum Gunner'],
+ ['b196dfe82c96835dfbc8ad68b7b13f6427b11035fcfd8ef8025e880303f433a3','Drum Gunner']
+]);
 async function resumeCase(){
- let missed=false;
+ const table=layout;
+ for(const o of table.figures)if(factoryUpdates.has(o.asset))o.asset=squadIds.get(factoryUpdates.get(o.asset));
+ const ids=unique(table);
+ if(!ids.length)return;
+ let count=0;
+ const progress=()=>{if(layout===table&&!drag&&!selected&&!tool&&!deploying&&!incoming)hint.textContent='Loading miniatures · '+count+' / '+ids.length};
+ progress();
  const labels=await caseList().catch(()=>[]);
- for(const id of unique(layout)){
-  try{if(id===guardId)await getGuard();else await prepare(await caseRead(id),labels.find(l=>l.id===id)?.name,id);syncPawns();redraw()}catch{missed=true}
- }
- resolveCrowding();if(missed)hint.textContent='Some miniatures are missing. Open a saved .foundry table to recover them.'
+ const results=await Promise.allSettled(ids.map(async id=>{
+  if(specialists.has(id))await specialist(id);
+  else if(!assets.has(id))await prepare(await caseRead(id),labels.find(l=>l.id===id)?.name,id);
+  count++;progress();syncPawns();redraw()
+ }));
+ if(layout!==table)return;
+ resolveCrowding();sync();
+ if(results.some(r=>r.status==='rejected'))hint.textContent='Some models could not load. Try Miniatures → Regroup squad or open your saved table.'
 }
 // Array of original GLBs after one small JSON header. Duplicates share one payload.
 const magic=0x31544246;

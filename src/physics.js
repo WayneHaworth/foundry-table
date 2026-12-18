@@ -63,12 +63,16 @@ function scenery(){
  }
  for(const o of layout.pieces){
   p=new V(o.x,0,o.z);q=new Q().setFromAxisAngle(up,o.a);
-  const h=types[o.kind][3];
   if(isDeck(o)){
-   box(0,h-.19,0,6,.434,5);
-   for(const i of [-1,1])for(const j of [-1,1]){
-    const x=i*2.54,z=j*2.02;
-    box(x,h/2,z,.87,h,.87);box(x,.29,z,1.09,.58,1.09);box(x,h+.23,z,.20,.48,.20)
+   for(let floor=1;floor<=floorCount(o);floor++){
+    const bottom=floor===1?0:floorHeight(o,floor-1);
+    const h=floorHeight(o,floor);
+    box(0,h-.19,0,6,.434,5);
+    for(const i of [-1,1])for(const j of [-1,1]){
+     const x=i*2.54,z=j*2.02;
+     box(x,(bottom+h)/2,z,.87,h-bottom,.87);box(x,bottom+.29,z,1.09,.58,1.09);
+     if(floor===floorCount(o))box(x,h+.23,z,.20,.48,.20)
+    }
    }
   }else if(o.kind==='tank')drum(0,2.71,0,2.02,5.42);
   else if(o.kind==='wall') {box(0,1.06,0,5.65,2.12,.98);box(0,.205,0,5.7,.41,1.27)}
@@ -100,11 +104,11 @@ function scenery(){
  return solids
 }
 // Test a proposed pose against the same volume used by the solver.
-function roomFor(o,ignoreTerrain=false){
+function roomFor(o,ignoreTerrain=false,figures=layout.figures){
  const a=assets.get(o.asset),{p,q}=transform(o);
  if(Math.max(Math.abs(p.x),Math.abs(p.z))>18-a.r+.001)return false;
  const body=shapes(a);
- for(const b of layout.figures){
+ for(const b of figures){
   if(b.id===o.id||!assets.has(b.asset))continue;
   const other=assets.get(b.asset),t=transform(b);
   if(t.p.distanceTo(p)>a.h+other.h+a.r+other.r)continue;
@@ -345,11 +349,6 @@ hint.textContent='Preparing the table…';
 R.init().then(()=>{
  try{
   const previous=JSON.parse(localStorage.getItem(key));
-  // Only migrate the built-in Warden in browser layouts. Imported saves
-  // contain the original model and must retain its content hash.
-  for(const o of previous.figures||[]){
-   if(o.asset==='985b20e25f70797924dc9523dded10beedb46cd1cf1e439037ee9604280eb8e7')o.asset=guardId
-  }
   restore(previous)
  }catch{generate(true)}
  resize();recollect();setTool();resumeCase()
