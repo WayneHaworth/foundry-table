@@ -97,7 +97,7 @@ function liftSheet(s){
  if(hand)return;
  handScene.environment=scene.environment;
  handScene.environmentIntensity=.16;
- stopWalk();openTeam=s.team;saveSheets();handCam=camera.isPerspectiveCamera?new T.PerspectiveCamera():new T.OrthographicCamera();
+ stopWalk();openTeam=s.team;saveSheets();handCam=new T.PerspectiveCamera();
  const m=s.sheet;
  const root=new T.Group();handScene.add(root);
  const start=m.matrixWorld.clone().premultiply(camera.matrixWorldInverse);
@@ -158,13 +158,10 @@ function drawSheet(){
  handCam.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
  const p=camera.projectionMatrix.elements;
  const fit=Math.max(sheetW*p[0]/1.77,sheetH*p[5]/1.74);
- const dist=camera.isPerspectiveCamera?fit:36;
- const scale=camera.isPerspectiveCamera?1:1/fit;
  const depth=Math.max(.1,-h.pos.z);
- const z=depth*Math.pow(dist/depth,u);
- const fade=camera.isPerspectiveCamera?(1-u)*z/depth:1-u;
- h.root.position.set(h.pos.x*fade,h.pos.y*fade+Math.sin(u*pi)*.064*(camera.isPerspectiveCamera?z:1)/p[5],-z);
- h.root.scale.setScalar(T.MathUtils.lerp(1,scale,u));
+ const z=depth*Math.pow(fit/depth,u);
+ const fade=(1-u)*z/depth;
+ h.root.position.set(h.pos.x*fade,h.pos.y*fade+Math.sin(u*pi)*.064*z/p[5],-z);
  h.dx+=.19*(h.tx-h.dx);h.dy+=.19*(h.ty-h.dy);
  const target=new T.Quaternion().setFromEuler(new T.Euler(pi/2-.053+h.dy,-.038+h.dx,-.012,'ZYX'));
  h.root.quaternion.copy(h.rot).slerp(target,u);

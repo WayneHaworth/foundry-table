@@ -109,15 +109,10 @@ export function lightTable(renderer,scene,camera,sun,rim,sky){
   {radius:1.12,thickness:1.65,distanceExponent:1.65,distanceFallOff:1,scale:1.45,samples:18},
   {radius:4,depthPhi:.18,normalPhi:7,lumaPhi:8,samples:12}):null;
  if(pass)pass.output=GTAOPass.OUTPUT.Off;
- function occlude(cam){
+ function occlude(){
   const size=renderer.getDrawingBufferSize(uniforms.uScreen.value);
   const factor=Math.min(1,Math.sqrt(2300000/(size.x*size.y)));
   const w=Math.round(size.x*factor),h=Math.round(size.y*factor);
-  if(pass.camera!==cam){
-   pass.camera=cam;
-   pass.gtaoMaterial.defines.PERSPECTIVE_CAMERA=cam.isPerspectiveCamera?1:0;
-   pass.gtaoMaterial.needsUpdate=true
-  }
   if(w!==pass.width||h!==pass.height)pass.setSize(w,h);
   // Keep overlays, hitboxes, tool previews and contact decals out of the depth prepass.
   const hidden=[];
@@ -219,7 +214,7 @@ export function lightTable(renderer,scene,camera,sun,rim,sky){
    if(!pass||!uniforms.uShade.value)scene.traverseVisible(o=>{
     if(o.isMesh)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m.isMeshStandardMaterial&&!m.transparent)receive(m)
    });
-   if(pass&&uniforms.uShade.value>0)occlude(cam);
+   if(pass&&uniforms.uShade.value>0)occlude();
    contact.opacity=pass?1-.85*Math.min(uniforms.uShade.value,1):1;
    if(fx)fx.draw(cam,motion.checked,uniforms.uScreen.value,air,clock.state);else renderer.render(scene,cam)
   }

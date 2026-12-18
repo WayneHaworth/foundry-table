@@ -6,14 +6,18 @@ A freeform 3D tabletop in an industrial furnace hall. The seven Tithe Guard and 
 
 ## Take a look around
 
-- Right-drag to orbit, middle-drag or use **WASD** to pan and scroll to zoom. Hold **Ctrl** and left-drag to measure in inches. Release the mouse button to clear the ruler.
+- Right-drag to orbit, middle-drag or use **WASD** to pan and scroll to zoom. **Overhead** looks straight down with the same perspective lens. Use **FOV** to adjust the field of view. Hold **Ctrl** and left-drag to measure in inches. Release the mouse button to clear the ruler.
+- Dragging a miniature leaves a ghost base and measures straight-line distance in inches to the landing spot, including elevation. **Esc** cancels the move.
+- Press **L** or click the padlock beside **Terrain** to lock scenery. You can still move figures, use the ruler and roll dice.
+- Select a miniature and use **+** or **−** to track wounds. **X** toggles the unit’s activation on the roster and places a faction token on each deployed member. Use **Clear ticks** on the sheet to reset that squad. Wounds, ticks and the terrain lock are saved with the table.
+- Save a camera position with **Shift + 1**, **2** or **3**. Press the corresponding number to return. The **FOV** menu also has mouse controls for all three bookmarks. These stay in your browser.
 - Drag a figure freely across scenery and release it on a clear spot. Scroll while holding it to rotate, or hold **Shift** to lift it past other figures without knocking them over. Select a figure and press **F** for a close look.
 - Scroll to rotate selected scenery by 5° or hold **Shift** for 1° steps. Click empty ground to zoom with the wheel again.
 - Drag a figure from its stand onto the battlefield, or click it and then click a spot to deploy. Under **Miniatures**, use **Regroup Guard** or **Regroup Crew** to deploy a whole squad. **Return squads to stands** recalls one of each figure and leaves the scenery, extra copies and imported models in place.
 - Click a circle on your team stand to highlight its figure. Left-click the A4 sheet to lift it, press **F** to flip it and **Esc** to lower it. Drag the sheet to move it and use **Q** and **E** to rotate it. The team badges open the roster directly.
 - Use **New layout** to shuffle the scenery. For a staged example, open the menu beside it and choose **Load Furnace Watch**. Press **V** to return to the table.
 - Use **−** and **+** below a tray to set the dice count, then click **Throw** to roll that many dice. For a manual throw, drag a die, scroll to change the handful and release. **G** opens the dice controls.
-- Press **T** to show or hide the Furnace Clock. Drag to change the light or press play for an automatic cycle.
+- The Furnace Clock starts at 07:00 and runs a full day in 15 minutes. Press **T** to show or hide it. Drag to pause at a chosen time. A paused clock stays put between visits. **Table lighting → Reset** restores the morning cycle and lighting defaults.
 - Open the sun menu and expand **Table wind**. Drag the dial to set the direction. Strength affects banners and reactor smoke.
 
 Each browser has its own table. Use **Save** and **Open** to exchange a layout with the figures included. There is no live multiplayer session.

@@ -90,7 +90,7 @@ const wp=new V();
 export function swing(o,air,rootYaw,cam,pixels){
  const b=o.userData.suspended;
  const {pivot,kind,phase,mesh}=b,swag=kind==='swag';
- const depth=cam.isPerspectiveCamera?Math.max(.01,-o.getWorldPosition(wp).applyMatrix4(cam.matrixWorldInverse).z):1;
+ const depth=Math.max(.01,-o.getWorldPosition(wp).applyMatrix4(cam.matrixWorldInverse).z);
  const scale=pixels/depth;
  // Hysteresis avoids flicker as the view crosses the link threshold.
  const detailed=scale>(b.near?41:54);

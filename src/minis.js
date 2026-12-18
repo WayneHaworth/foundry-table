@@ -81,6 +81,7 @@ async function regroup(crew){
   }
   if(!group){hint.textContent='Clear a little more space on the mat to regroup.';return}
   remember();serial+=group.length;
+  for(const o of group)o.wounds=layout.figures.find(f=>f.asset===o.asset)?.wounds??0;
   layout.figures=[...others,...group];sync();storeMap()
  }catch(err){console.error(err);hint.textContent='Could not load the squad. Check your connection and retry.'}
 };
@@ -131,6 +132,7 @@ function validateFigures(data,ids){
  if(!Array.isArray(data.figures)||data.figures.length>350)throw Error();
  for(const o of data.figures){
   const s=o.site;
+  if(o.wounds!==undefined&&(!Number.isInteger(o.wounds)||o.wounds<0||o.wounds>9))throw Error();
   if(o.rest){
    const {q,d}=o.rest;
    if(!Array.isArray(q)||q.length!==4||!Array.isArray(d)||d.length!==3||![...d,...q].every(Number.isFinite)||Math.abs(Math.hypot(...q)-1)>.001||Math.hypot(...d)>36)throw Error()
@@ -249,7 +251,7 @@ function syncPawns(){
   ring.material=blocked?badRing:ringMat;
   ring.visible=o===selected||o===deploying;
   mini.position.y=o===deploying?.18:o===selected&&drag?.action==='carry'&&drag.moved?drag.lift:0;
-  g.updateMatrixWorld(true)
+  syncChips(obj,o);g.updateMatrixWorld(true)
  }
  for(const [id,obj] of pawns)if(!wanted.has(id)){scene.remove(obj.g);pawns.delete(id)}
 }
@@ -283,7 +285,7 @@ function duplicate(o){
   delete s.end
  }
  else s.x=clamp(s.x+(s.x>0?-dist:dist));
- const copy={...o,id:serial,site:s};delete copy.rest;
+ const copy={...o,id:serial,site:s};delete copy.rest;delete copy.wounds;
  const candidates=[s];
  if(s.type==='mat'||s.type==='deck'){
   for(let i=0;i<12;i++){
@@ -303,7 +305,7 @@ function duplicate(o){
 function focusPawn(){
  if(selected?.kind!=='mini')return;
  const a=assets.get(selected.asset);const {p,q}=transform(selected);focus.copy(p).addScaledVector(up.clone().applyQuaternion(q),a.h*.48);
- zoom=7.8;tilt=.39;$('top').textContent='Overhead';frame()
+ zoom=7.8;tilt=.39;frame()
 }
 $('focus').onclick=focusPawn;
 canvas.ondblclick=e=>{if(e.button===0&&!e.ctrlKey){if(lights.lens?.active)chooseFocus(e,true);else focusPawn()}};

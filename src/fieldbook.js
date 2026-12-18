@@ -96,7 +96,7 @@ function showStand(team){
  setTool();closeBook();
  theta=team.side?pi:0;tilt=1.02;focus.set(0,.1,team.side?-21.2:21.2);
  zoom=Math.min(4.2,Math.max(21*canvas.clientWidth/canvas.clientHeight,28)/20.2)*lensScale(camera);
- $('top').textContent='Overhead';frame()
+ frame()
 }
 function turnSheet(stand){
  stand.current=1-stand.current;saveSheets();
@@ -159,9 +159,11 @@ folio.onclick=e=>{
  if(act==='use'||act==='clear')tickUnit(stand,act,value)
 };
 function tickUnit(stand,act,value){
+  if(drag||act==='clear'&&!stand.team.units.some(([name])=>used.has(name)))return;
+  remember();
   if(act==='clear')for(const [n] of stand.team.units)used.delete(n);
   else if(used.has(value))used.delete(value);else used.add(value);
-  updateInk(stand);
+  layout.activated=[...used];updateInk(stand);sync();storeMap();
   for(const b of folio.querySelectorAll('[data-act=use]'))b.setAttribute('aria-pressed',String(used.has(b.dataset.value)))
 }
 window.addEventListener('keydown',e=>{

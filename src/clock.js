@@ -23,18 +23,22 @@ const clamp=x=>Math.min(1,Math.max(0,x));
 export function furnaceClock(){
  const $=id=>document.getElementById(id),host=$('furnace'),dial=$('furnaceTime'),gear=$('clockGear'),menu=$('clockSettings'),play=$('clockPlay'),speed=$('cycleMinutes'),sound=$('clockSound');
  const icon=$('clockToggle');
- const key='foundry.clock.1';
+ // An automatic session starts at dawn. A deliberately paused dial keeps its time.
+ const key='foundry.clock.2';
+ const volume=$('clockVolume');
+ let running=true;
  try{
   const prefs=JSON.parse(localStorage.getItem(key));
-  if(Number.isFinite(prefs?.time))dial.value=prefs.time;
+  if(prefs?.running===false&&Number.isFinite(prefs.time)){
+   dial.value=prefs.time;running=false
+  }
   if([5,15,30,60].includes(prefs?.speed))speed.value=prefs.speed;
-  if(Number.isFinite(prefs?.volume))$('clockVolume').value=prefs.volume;
+  if(Number.isFinite(prefs?.volume))volume.value=prefs.volume;
   if(typeof prefs?.sound==='boolean')sound.checked=prefs.sound
  }catch{}
- let minute=+dial.value,running=false,lastFrame=0,lastSave=0,paint=()=>{},mechanism;
- const volume=$('clockVolume');
+ let minute=+dial.value,lastFrame,paint=()=>{},mechanism;
  const state={sun:new Color(),rim:new Color(),dir:new Vector3()};
- function save(){try{localStorage.setItem(key,JSON.stringify({time:minute,speed:+speed.value,sound:sound.checked,volume:+volume.value}))}catch{}}
+ function save(){try{localStorage.setItem(key,JSON.stringify({running,time:minute,speed:+speed.value,sound:sound.checked,volume:+volume.value}))}catch{}}
  const axis=$('clockAxis');
  axis.querySelector('.numerals').innerHTML=['VI','IX','XII','III','VI','IX','XII','III','VI'].map((n,i)=>'<i style="left:'+12.5*i+'%">'+n+'</i>').join('');
  $('clockTicks').setAttribute('d',Array.from({length:97},(_,i)=>'M'+5*i+' 43v-'+(i%12===0?12:i%4===0?8:i%2===0?5:3)).join(''));
@@ -89,7 +93,7 @@ export function furnaceClock(){
   play.setAttribute('aria-pressed',String(value));
   play.title=value?'Pause cycle':'Start automatic cycle';
   play.setAttribute('aria-label',play.title);
-  if(!value)save()
+  save()
  }
  function setTime(m){
   if(running)setRunning(false);minute=m;update();save()
@@ -99,14 +103,19 @@ export function furnaceClock(){
   icon.setAttribute('aria-expanded',String(show));open(false)
  }
  function open(show){menu.hidden=!show;gear.setAttribute('aria-expanded',String(show))}
- function reset(){setTime(1080);open(false)}
+ function reset(){
+  minute=+dial.defaultValue;
+  speed.value=[...speed.options].find(o=>o.defaultSelected).value;
+  volume.value=volume.defaultValue;sound.checked=sound.defaultChecked;
+  level();setRunning(true);update();open(false)
+ }
  dial.oninput=()=>{
   const m=+dial.value;
   if(Math.floor(minute/30)!==Math.floor(m/30))engage()?.step(minute,m,+volume.value/100);
   setTime(m)
  };
  dial.onpointerdown=()=>{if(running)setRunning(false);engage()};
- dial.ondblclick=$('dialRead').onclick=$('evening').onclick=reset;
+ dial.ondblclick=$('dialRead').onclick=$('evening').onclick=()=>{setTime(1080);open(false)};
  play.onclick=()=>setRunning(!running);
  gear.onclick=()=>open(menu.hidden);
  speed.onchange=save;
@@ -125,13 +134,11 @@ export function furnaceClock(){
   }
  },true);
  icon.onclick=()=>toggle();
- window.addEventListener('pagehide',save);
- document.addEventListener('visibilitychange',()=>{lastFrame=performance.now();if(document.hidden)save()});
- update();
- return {state,reset,bind(fn){paint=fn},advance(now){
+ document.addEventListener('visibilitychange',()=>{lastFrame=performance.now()});
+ setRunning(running);update();
+ return {state,reset,bind(fn){paint=fn;lastFrame=performance.now()},advance(now){
   if(!running||document.hidden||now-lastFrame<48)return;
   minute=360+(minute-360+(now-lastFrame)*1440/(+speed.value*60000))%1440;
   lastFrame=now;update();
-  if(now-lastSave>5000){save();lastSave=now}
  }}
 }

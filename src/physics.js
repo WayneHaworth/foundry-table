@@ -222,6 +222,7 @@ function tickWorld(){
 function grab(e){
  const d=drag;
  settleNow();d.moved=true;d.before=JSON.stringify(layout);d.safe=structuredClone(selected);
+ d.pickup=transform(selected);
  delete selected.rest;
  d.high=e.shiftKey;d.lift=d.high?2.2:.55;
  const session=simulate(selected),{p,q}=transform(selected);
@@ -283,6 +284,7 @@ function sweep(s,e){
  d.high=e.shiftKey;
  blocked=!roomFor(selected);
  if(!blocked)d.safe=structuredClone(selected);
+ moveGuide(e);
  sync()
 }
 function releaseHand(d,e){

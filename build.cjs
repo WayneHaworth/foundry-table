@@ -4,7 +4,7 @@ const offline=process.argv[2];
 const names=['Sergeant','Rifleman','Rifleman Aiming','Rifleman Kneeling','Lookout','Grenadier','Drum Gunner','Foreman','Kiln','Hook Runner','Stack Jumper I','Stack Jumper II'];
 const base64=file=>fs.readFileSync('src/'+file).toString('base64');
 const terrain=Object.fromEntries(['deck','tower'].map(k=>[k,base64(k+'.bin')]));
-const code=['case','table','minis','physics','dice','fieldbook','sheets'].map(k=>read('src/'+k+'.js')).join('\n').replace('__CINZEL__',()=>base64('cinzel.ttf')).replace('__TITHE__',()=>JSON.stringify(terrain));
+const code=['case','table','minis','physics','dice','fieldbook','sheets','play'].map(k=>read('src/'+k+'.js')).join('\n').replace('__CINZEL__',()=>base64('cinzel.ttf')).replace('__TITHE__',()=>JSON.stringify(terrain));
 const out=require('esbuild').buildSync({
  stdin:{contents:code.replace('__DICE_AUDIO__',()=>base64('dice-contacts.wav')),resolveDir:path.resolve('src'),loader:'js'},
  bundle:true,minify:true,write:false,format:'iife',target:'es2022'

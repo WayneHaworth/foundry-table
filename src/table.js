@@ -5,12 +5,11 @@ const $=id=>document.getElementById(id), canvas=$('table'),V=T.Vector3,pi=Math.P
 const render=new T.WebGLRenderer({canvas,antialias:true,alpha:true,preserveDrawingBuffer:true});
 render.shadowMap.enabled=true;render.shadowMap.type=T.PCFShadowMap;
 render.setPixelRatio(Math.min(2,devicePixelRatio*1.35));
-const scene=new T.Scene(),ortho=new T.OrthographicCamera(-25,25,20,-20,.2,260),perspective=new T.PerspectiveCamera(+$('fov').defaultValue,1,.035,600);
-const cameraKey='foundry.sluice.projection.v2',fovKey='foundry.sluice.fov';
-let camera=perspective,hoverPoint=null;
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(+$('fov').defaultValue,1,.035,600);
+const fovKey='foundry.sluice.fov';
+let hoverPoint=null;
 try{
- if(localStorage.getItem(cameraKey)==='ortho')camera=ortho;
- const f=Number(localStorage.getItem(fovKey));if(f>=15&&f<=70)perspective.fov=f
+ const f=Number(localStorage.getItem(fovKey));if(f>=15&&f<=70)camera.fov=f
 }catch{}
 import {lightTable} from './light.js';
 import {hang,freeCloth} from './hall.js';
@@ -239,13 +238,14 @@ function model(g,id=0){const m=new T.Mesh(g,metals[Math.abs(id)%metals.length]);
 const aoMap=map(128,c=>{let g=c.createRadialGradient(64,64,7,64,64,64);g.addColorStop(0,'#000a');g.addColorStop(.55,'#0007');g.addColorStop(1,'#0000');c.fillStyle=g;c.fillRect(0,0,128,128)});
 const aoMat=new T.MeshBasicMaterial({map:aoMap,transparent:true,depthWrite:false});
 function shadow(m,x,z,w,d){const v=new T.Mesh(new T.PlaneGeometry(w,d),aoMat);v.rotation.x=-pi/2;v.position.set(x,.017,z);m.add(v)}
-const thumbScene=new T.Scene(),tc=new T.OrthographicCamera(-5.8,5.8,3.55,-3.55,.1,65);
+const thumbScene=new T.Scene(),tc=new T.PerspectiveCamera(25,234/143,.1,65);
 thumbScene.environment=scene.environment;thumbScene.environmentIntensity=.68;
 thumbScene.add(sky.clone(),sun.clone(),rim.clone());render.setSize(234,143,false);render.shadowMap.enabled=false;
 for(const [kind,t] of Object.entries(types)){
  const el=document.createElement('button');el.title='Place '+t[0].toLowerCase()+' on the table';el.dataset.kind=kind;
  const m=model(forms[kind]);thumbScene.add(m);const r=Math.max(t[1],t[2],t[3]*1.35,3.8);
- tc.zoom=5.34/r;tc.position.set(7,7+t[3]/2,12);tc.lookAt(0,t[3]*.5,0);tc.updateProjectionMatrix();render.render(thumbScene,tc);
+ tc.position.set(7,7,12).setLength(.69*r/Math.tan(tc.fov*pi/360));tc.position.y+=t[3]/2;
+ tc.lookAt(0,t[3]*.5,0);render.render(thumbScene,tc);
  el.innerHTML='<img alt="" src="'+canvas.toDataURL()+'">'+t[0];thumbScene.remove(m);$('shelf').append(el);el.onclick=()=>setTool(tool===kind?'':kind)
 }
 render.shadowMap.enabled=true;
@@ -456,32 +456,33 @@ function restore(data,check=false){
   if(!Number.isSafeInteger(l.id)||ids.has(l.id)||l.p.id===l.q.id)throw Error();ids.add(l.id);
   for(let p of [l.p,l.q])if(!validLevel(data.pieces.find(o=>o.id===p.id),p.floor)||![p.x,p.z].every(Number.isFinite)||Math.abs(p.x)>3.01||Math.abs(p.z)>2.51)throw Error()
  }
+ if(data.terrainLocked!==undefined&&typeof data.terrainLocked!=='boolean')throw Error();
+ if(data.activated!==undefined&&(!Array.isArray(data.activated)||data.activated.length>10||
+    data.activated.some(name=>!teams.some(team=>team.units.some(([unit])=>name===unit)))))throw Error();
  validateFigures(data,ids);validateDice(data);if(check)return;
- serial=Math.max(0,...ids)+1;layout=data
+ serial=Math.max(0,...ids)+1;layout=data;restoreTicks()
 
 }
 let theta=.43,tilt=.714,zoom=1,focus=new V(0,1.45,0);
 // Reserve extra room for the near edge of the mat with wide lenses.
 function lensScale(cam){
- return cam.isPerspectiveCamera?1+.9*Math.max(0,Math.tan(cam.fov*pi/360)-Math.tan(25*pi/360)):1
+ return 1+.9*Math.max(0,Math.tan(cam.fov*pi/360)-Math.tan(25*pi/360))
 }
 function frame(){
  let w=canvas.clientWidth,h=canvas.clientHeight;
  if(!w||!h)return;
  const half=Math.max(21,28*h/w)*lensScale(camera)/zoom;
- // Both projections cover the same rectangle at the orbit target.
- let distance=83;
- if(camera.isPerspectiveCamera){
-  camera.aspect=w/h;
-  distance=half/Math.tan(camera.fov*pi/360);
-  // Keep enough depth precision to separate the mat from its plinth.
-  camera.near=Math.max(.035,distance*.02);camera.far=distance+150
- }else{
-  camera.left=-half*w/h;camera.right=-camera.left;camera.top=half;camera.bottom=-half
- }
+ camera.aspect=w/h;
+ const distance=half/Math.tan(camera.fov*pi/360);
+ // Keep enough depth precision to separate the mat from its plinth.
+ camera.near=Math.max(.035,distance*.02);camera.far=distance+150;
+ const label=tilt>1.56?'Angled view':'Overhead';
+ if($('top').textContent!==label)$('top').textContent=label;
  camera.userData.orbitDepth=distance;
  camera.position.setFromSphericalCoords(distance,pi/2-tilt,theta).add(focus);camera.lookAt(focus);
- camera.updateProjectionMatrix();camera.updateMatrixWorld();redraw()
+ camera.updateProjectionMatrix();camera.updateMatrixWorld();
+ for(const pawn of pawns.values())faceChips(pawn);
+ redraw()
 }
 function resize(){render.setSize(canvas.clientWidth,canvas.clientHeight,false);frame()}
 window.onresize=resize;
@@ -489,30 +490,16 @@ function lensOpen(open){
  $('fovPanel').hidden=!open;$('fovButton').setAttribute('aria-expanded',String(open))
 }
 function lensValue(){
- $('fov').value=perspective.fov;$('fovValue').textContent=perspective.fov+'°'
+ $('fov').value=camera.fov;$('fovValue').textContent=camera.fov+'°'
 }
 function changeFov(f){
- perspective.fov=f;lensValue();frame();try{localStorage.setItem(fovKey,f)}catch{}
+ camera.fov=f;lensValue();frame();try{localStorage.setItem(fovKey,f)}catch{}
 }
 $('fov').oninput=e=>changeFov(+e.target.value);
 $('fovButton').onclick=()=>lensOpen($('fovPanel').hidden);
 $('resetFov').onclick=()=>changeFov(+$('fov').defaultValue);
 document.addEventListener('pointerdown',e=>{if(!$('lens').contains(e.target))lensOpen(false)});
-function markProjection(){
- lensValue();lensOpen(false);$('fovButton').disabled=camera===ortho;
- $('ortho').setAttribute('aria-pressed',String(camera===ortho));
- $('perspective').setAttribute('aria-pressed',String(camera===perspective))
-}
-function setProjection(next){
- if(drag||next===camera)return;
- zoom=T.MathUtils.clamp(zoom*lensScale(next)/lensScale(camera),.36,14);
- camera=next;markProjection();frame();
- try{localStorage.setItem(cameraKey,camera===ortho?'ortho':'perspective')}catch{}
- if(hoverPoint&&(deploying||tool))updatePreview(hoverPoint)
-}
-$('ortho').onclick=()=>setProjection(ortho);
-$('perspective').onclick=()=>setProjection(perspective);
-markProjection();
+lensValue();
 const rc=new T.Raycaster(),plane=new T.Plane(new V(0,1,0),0);
 function ray(e){
  const r=canvas.getBoundingClientRect();
@@ -539,7 +526,7 @@ const cue=new T.Group(),pointerDot=new T.Mesh(new T.SphereGeometry(.142,16,12),n
 pointerDot.renderOrder=measureLine.renderOrder=5;scene.add(cue,pointerDot,measureLine);
 const side=document.querySelector('aside'),hint=$('note');
 function sync(){
- syncDice();syncPawns();refreshStands();$('focus').hidden=selected?.kind!=='mini';$('stand').hidden=!tipped(selected);
+ lockControls();syncCounters();syncDice();syncPawns();refreshStands();$('focus').hidden=selected?.kind!=='mini';$('stand').hidden=!tipped(selected);
  cue.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}});cue.clear();side.hidden=!selected;
  if(selected){
   const o=selected,t=types[o.kind],mini=o.kind==='mini',bridge=!t&&!mini;
@@ -567,13 +554,14 @@ function sync(){
    cue.add(c)}
   }
  }
- $('undo').disabled=!history.length;
+ $('undo').disabled=!canUndo();
  hint.classList.toggle('active',!!deploying||!!incoming||blocked);
- hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':'Drag scenery   ·   Right drag to orbit   ·   Middle drag / WASD to pan   ·   Ctrl + left drag to measure   ·   Wheel to zoom';
+ hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':(layout.terrainLocked?'Terrain locked':'Drag scenery')+'   ·   Right drag to orbit   ·   Middle drag / WASD to pan   ·   Ctrl + left drag to measure   ·   Wheel to zoom';
  redraw()
 }
 const ghostMat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false});
 function terrainDrawer(open){
+ if(open&&layout?.terrainLocked)return;
  $('shelf').hidden=!open;
  $('terrainTab').setAttribute('aria-expanded',String(open))
 }
@@ -582,6 +570,7 @@ document.addEventListener('pointerdown',e=>{
  if(!$('shelf').hidden&&!e.target.closest('#terrainTab,#shelf'))terrainDrawer(false)
 });
 function setTool(k=''){
+ if(layout?.terrainLocked&&(k==='bridge'||types[k]))return;
  terrainDrawer(false);
  endLookup();
  ++loading;incoming=null;deploying=null;blocked=false;hideCase();
@@ -632,13 +621,13 @@ function updatePreview(e){
   if(start)showDistance(tool==='bridge'?end(start):start,p,e);
   else{pointerDot.visible=!!p;if(p)pointerDot.position.copy(p)}
  }
- canvas.style.cursor=tool==='dice'||hit?.object.userData.die!==undefined?'grab':tool?'crosshair':o||sheetHit()?'grab':'default';
+ canvas.style.cursor=tool==='dice'||hit?.object.userData.die!==undefined?'grab':tool?'crosshair':(o&&(!layout.terrainLocked||o.kind==='mini'))||sheetHit()?'grab':'default';
  if(ghost||tool==='measure'||tool==='bridge')redraw()
 }
 const clamp=x=>Math.min(17.95,Math.max(-17.95,x));
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onauxclick=e=>{if(e.button===1)e.preventDefault()};
-window.addEventListener('blur',()=>{if(drag?.action==='ruler')finishDrag()});
+window.addEventListener('blur',()=>{if(['ruler','carry'].includes(drag?.action))finishDrag()});
 canvas.onpointerdown=e=>{
  if(drag)return;
  hideCase();canvas.setPointerCapture(e.pointerId);
@@ -652,8 +641,8 @@ canvas.onpointerdown=e=>{
  const base={x:e.clientX,y:e.clientY,theta,tilt,focus:focus.clone(),f};
  if(e.button!==0||previousView){
   drag={...base,action:e.button!==1?'orbit':'pan'};
-  if(drag.action==='pan')e.preventDefault();
-  if(drag.action==='pan'&&camera===perspective){
+  if(drag.action==='pan'){
+   e.preventDefault();
    // Near the horizon the ground plane may be miles from the cursor.
    drag.screen=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()),focus);
    drag.f=rc.ray.intersectPlane(drag.screen,new V())
@@ -679,6 +668,7 @@ canvas.onpointerdown=e=>{
   if(!f||Math.max(Math.abs(f.x),Math.abs(f.z))>18)return;
   remember();let n=add(tool,f.x,f.z,ghost.rotation.y);setTool();selected=n;recollect();storeMap();return
  }
+ if(layout.terrainLocked&&o&&o.kind!=='mini'){selected=null;sync();return}
  selected=o||null;sync();
  if(o?.kind==='mini')drag={...base,action:'carry',startTime:e.timeStamp};
  else if(o?.kind&&f)drag={...base,action:'slide',ox:o.x-f.x,oz:o.z-f.z};
@@ -713,7 +703,7 @@ canvas.onpointermove=e=>{
   drag.turnOnly=false;
   const s=surface(e,selected.asset);if(!drag.moved)grab(e);
   canvas.style.cursor=s?'grabbing':'not-allowed';
-  if(s)sweep(s,e);
+  if(s)sweep(s,e);else{moveGuide(null);redraw()}
   if(!s)hint.textContent='Release outside the table to cancel'
  }else if(drag.action==='slide'&&selected){
   const f=ray(e);if(!f||Math.hypot(dx,dy)<2)return;
@@ -746,7 +736,7 @@ function finishDrag(e){
  }
  if(d?.action==='throw'){releaseDice(d,e);return}
  if(d?.action==='carry'&&d.moved){
-  releaseHand(d,e);canvas.style.cursor='grab'
+  moveGuide(null);releaseHand(d,e);canvas.style.cursor='grab'
  }else if(d?.moved){renewBridges();resolveCrowding();resettleDice();storeMap()}
  redraw()
 }
@@ -850,21 +840,27 @@ $('copy').onclick=()=>{
 };
 $('top').onclick=()=>{
  const flat=tilt>1.56;theta=flat?.43:0;tilt=flat?.714:pi/2-.001;focus.set(0,flat?1.45:0,0);zoom=flat?1:.69;
- $('top').textContent=flat?'Overhead':'Angled view';frame()
+ frame()
 };
 for(let k of ['measure','bridge'])$(k).onclick=()=>setTool(tool===k?'':k);
 const layouts=planner(types,anchor,plan=>{
- remember();const team=layout.figures;
+ if(layout.terrainLocked||drag)return;
+ remember();const {figures:team,activated}=layout;
  for(const o of team)relocate(o,ground(pose(o.site).p));
  adopt(plan);
- layout.figures=team;
+ layout.figures=team;layout.activated=activated;
  setTool();recollect();storeMap();resumeCase()
 },()=>layout,seed=>{
- if(!layout||drag||seed===(layout.detailSeed??4197))return;
+ if(!layout||layout.terrainLocked||drag||seed===(layout.detailSeed??4197))return;
  remember();layout.detailSeed=seed;dressTable();redraw();storeMap()
 });
-$('clear').onclick=()=>{remember();layout={pieces:[],links:[],figures:[],dice:[]};setTool();recollect();storeMap()};
-$('undo').onclick=()=>{if(history.length){restore(JSON.parse(history.pop()));setTool();recollect();layouts.current();storeMap()}};
+$('clear').onclick=()=>{if(layout.terrainLocked||drag)return;remember();layout={pieces:[],links:[],figures:[],dice:[]};restoreTicks();setTool();recollect();storeMap()};
+$('undo').onclick=()=>{
+ if(!canUndo()||drag)return;
+ const previous=JSON.parse(history.pop());
+ previous.terrainLocked=layout.terrainLocked;
+ restore(previous);setTool();recollect();layouts.current();storeMap()
+};
 
 // A reversible low-angle camera. Entering this view never overwrites the saved lens.
 let previousView=null;
@@ -928,20 +924,19 @@ function showcase(keep=false){
  $('layoutPanel').hidden=$('lightPanel').hidden=true;
  $('densityToggle').setAttribute('aria-expanded','false');$('lightToggle').setAttribute('aria-expanded','false');
  if(!previousView){
-  setTool();previousView={camera,theta,tilt,zoom,focus:focus.clone(),fov:perspective.fov};
+  setTool();previousView={theta,tilt,zoom,focus:focus.clone(),fov:camera.fov};
   document.body.classList.add('viewing');
-  camera=perspective;
   if(keep===true&&zoom>1.35)zoom=Math.min(14,zoom*canvas.clientHeight/Math.max(1,canvas.clientHeight-177));
   else{
-   perspective.fov=16;theta=.082;tilt=.414;focus.set(0,.61,1.6);
+   camera.fov=16;theta=.082;tilt=.414;focus.set(0,.61,1.6);
    zoom=Math.min(2.01,canvas.clientWidth/canvas.clientHeight*1.098)
   }
  }else{
   setPhoto(false);
-  ({camera,theta,tilt,zoom,focus}=previousView);perspective.fov=previousView.fov;
+  ({theta,tilt,zoom,focus}=previousView);camera.fov=previousView.fov;
   previousView=null;document.body.classList.remove('viewing')
  }
- markProjection();resize()
+ lensValue();lensOpen(false);resize()
 }
 $('leaveView').onclick=$('show').onclick=showcase;
 $('watch').onclick=async()=>{
@@ -950,7 +945,7 @@ $('watch').onclick=async()=>{
  setTool();const token=loading;
  hint.textContent='Opening Furnace Watch…';
  try{
-  await loadPatrol();if(token!==loading)return;
+  await loadPatrol();if(token!==loading||layout.terrainLocked)return;
   const piece=(id,kind,x,z,a=0)=>({id,kind,x,z,a});
   const pieces=[piece(1,'deck',-8.3,6.8,-.04),piece(2,'deck',8.65,6.8,.24),piece(3,'deck',-8.3,-10.25,-.07),
    piece(4,'arch',-.47,-1.5,.015),piece(5,'tank',10.8,-9.1,.09),piece(6,'wall',-12.7,.55,-.035),piece(7,'wall',4.1,-10.1,.21)];
@@ -970,11 +965,9 @@ window.onkeydown=e=>{
  if(k==='m'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){togglePhoto();return}
  if(k==='v'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){showcase();return}
  if(previousView){if(k==='escape')showcase();return}
+ if(playShortcut(e,k)){e.preventDefault();return}
  if(k==='escape'&&!$('fovPanel').hidden){lensOpen(false);return}
  if(k==='g'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){$('diceTool').click();return}
- if((k==='p'||e.code==='Numpad5')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
-  e.preventDefault();if(!e.repeat)setProjection(camera===ortho?perspective:ortho);return
- }
  if(k==='f'&&!e.ctrlKey)focusLocated();
  if(k==='s'&&e.ctrlKey){e.preventDefault();$('save').click()}
  if(k==='escape')setTool();

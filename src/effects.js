@@ -16,7 +16,7 @@ const common=`
  uniform highp sampler3D steam;
  uniform vec2 px;
  uniform mat4 viewToWorld,invProj,proj,shadowSpace;
- uniform float nearPlane,farPlane,parallelView,clockTime,haze,bleed,mirror,focusZ,lens,ev;
+ uniform float nearPlane,farPlane,clockTime,haze,bleed,mirror,focusZ,lens,ev;
  uniform int outletCount;
  uniform float smokeDensity,smokeRise,shaftPower;
  uniform vec3 beamColour,mistColour;
@@ -24,7 +24,7 @@ const common=`
  uniform vec4 stacks[8];
  float distanceAt(vec2 uv){
   float z=texture2D(depths,uv).r;
-  return parallelView>.5?mix(nearPlane,farPlane,z):nearPlane*farPlane/(farPlane-z*(farPlane-nearPlane));
+  return nearPlane*farPlane/(farPlane-z*(farPlane-nearPlane));
  }
  vec3 positionAt(vec2 uv){
   vec4 v=invProj*vec4(uv*2.-1.,texture2D(depths,uv).r*2.-1.,1.);
@@ -60,7 +60,7 @@ const transport=common+`
   vec3 radiance=vec3(0.);
   float angle=jitter*6.283;
   vec2 dir=vec2(cos(angle),sin(angle));
-  vec2 radius=min(vec2(.21),.5*vec2(proj[0].x,proj[1].y)*3.3/mix(-P.z,1.,parallelView));
+  vec2 radius=min(vec2(.21),.5*vec2(proj[0].x,proj[1].y)*3.3/(-P.z));
   for(int i=0;i<20;i++){
    float r=(float(i)+.6)/20.;
    vec2 uv=st+dir*radius*r*r;
@@ -80,7 +80,7 @@ const transport=common+`
  // Short glossy reflection rays. Hit confidence fades to the studio map
  // already present in the PBR shading at silhouettes and screen boundaries.
  vec3 reflected(vec3 P,vec3 N,float rough,float jitter){
-  vec3 eye=parallelView>.5?vec3(0.,0.,1.):normalize(-P);
+  vec3 eye=normalize(-P);
   vec3 D=reflect(-eye,N);
   float f=1.-clamp(dot(N,eye),0.,1.);
   float k=(.09+.50*pow(f,3.))*(1.-smoothstep(.31,.79,rough));
@@ -177,8 +177,7 @@ const transport=common+`
  vec4 air(vec3 P,float jitter){
   vec3 cam=viewToWorld[3].xyz;
   vec3 point=(viewToWorld*vec4(P,1.)).xyz;
-  vec3 dir=parallelView>.5?-viewToWorld[2].xyz:normalize(point-cam);
-  if(parallelView>.5)cam=point+P.z*dir;
+  vec3 dir=normalize(point-cam);
   float dist=length(point-cam);
   vec2 hit=bounds(cam,dir,vec3(-18.,0.,-18.),vec3(18.,8.,18.),dist);
   float shaft=0.,mist=0.;
@@ -385,7 +384,8 @@ export function createEffects(renderer,scene,sun){
  const [power,position,width,angle]=sliders;
  try{
   const prefs=JSON.parse(localStorage.getItem(tiltKey));
-  tilt.checked=prefs?.enabled===true;guard.checked=prefs?.guard!==false;
+  if(typeof prefs?.enabled==='boolean')tilt.checked=prefs.enabled;
+  if(typeof prefs?.guard==='boolean')guard.checked=prefs.guard;
   for(const el of sliders)if(Number.isFinite(prefs?.[el.id]))el.value=prefs[el.id]
  }catch{}
  function tiltLabels(){
@@ -479,7 +479,7 @@ export function createEffects(renderer,scene,sun){
     if($('smokePanel').open)$('smokePanel').scrollIntoView({block:'nearest'})
    }
   },
-  reset(){tilt.checked=false;guard.checked=true;for(const el of sliders)el.value=el.defaultValue;tiltChanged();defocus.value=defocus.defaultValue;defocus.oninput();options.forEach(el=>{el.value=el.defaultValue;el.dispatchEvent(new Event('input'))})},
+  reset(){tilt.checked=tilt.defaultChecked;guard.checked=guard.defaultChecked;for(const el of sliders)el.value=el.defaultValue;tiltChanged();defocus.value=defocus.defaultValue;defocus.oninput();options.forEach(el=>{el.value=el.defaultValue;el.dispatchEvent(new Event('input'))})},
   draw(cam,moving,aoSize,air,cycle){
    const [bleed,mirror,haze]=options.slice(0,3).map(x=>+x.value*.01);
    const [density,smokeRise]=smoke.map(el=>+el.value);
@@ -495,7 +495,7 @@ export function createEffects(renderer,scene,sun){
    }
    if(count&&moving)vapor.tick(now);
    particles(t,fog,renderer.domElement.height);
-   const playDOF=cam.isPerspectiveCamera&&!lensModel.active?+(tilt.checked?power:defocus).value*.01:0;
+   const playDOF=!lensModel.active?+(tilt.checked?power:defocus).value*.01:0;
    const rad=+angle.value*Math.PI/180;
    plane.set(Math.sin(rad),Math.cos(rad),.5-position.value*.01,tilt.checked?width.value*.005:0);
    if(!bleed&&!mirror&&!fog&&!lensModel.active&&!playDOF){renderer.render(scene,cam);return}
@@ -512,7 +512,7 @@ export function createEffects(renderer,scene,sun){
    const focusZ=Math.max(cam.near,-target.z);
    const lens=lensModel.active?Math.min(460,(h*.30/lensModel.aperture)*Math.sqrt(25/focusZ)):0;
    if(lensModel.active)$('focusText').textContent=focusZ.toFixed(1)+' in';
-   params({nearPlane:cam.near,farPlane:cam.far,parallelView:cam.isOrthographicCamera?1:0,
+   params({nearPlane:cam.near,farPlane:cam.far,
     invProj:cam.projectionMatrixInverse,proj:cam.projectionMatrix,viewToWorld:cam.matrixWorld,
     keyShadow:sun.shadow.map.depthTexture,shadowSpace:sun.shadow.matrix,depths:main.depthTexture,
     shaftPower:cycle.shafts,beamColour:beam.set(.00097,.00166,.00276).lerp(warmBeam,Math.max(0,1-Math.abs(17-cycle.hour))).lerp(moonBeam,cycle.moon),
