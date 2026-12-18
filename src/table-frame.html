@@ -1,0 +1,196 @@
+<!doctype html><html lang=en><meta charset=utf-8><title>Foundry · The Sluice Works</title><meta name=viewport content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;color:#e7e5dc;background:radial-gradient(ellipse,#373531,#141719 73%,#0d0f10);font:14px 'Segoe UI',sans-serif;overflow:hidden;user-select:none}button,select{font:inherit;color:inherit;background:#24282a;border:1px solid #414447;padding:8px 13px;cursor:pointer;border-radius:5px}button:hover{background:#3c4041;border-color:#969282}button:disabled{opacity:.4}button.on,#shuffle{color:#161615;background:#edb663;border-color:#edb663}#shuffle:hover{background:#ffd38d}
+header,#shelf,#note,aside,#dist{position:absolute;z-index:2}header{top:0;width:100%;height:63px;background:#141618eb;border-bottom:1px solid #ffffff18;display:flex;gap:8px;align-items:center;padding:0 21px}
+.brand{font-weight:700;letter-spacing:.16em;display:flex;gap:12px;align-items:center;font-size:16px}.brand svg{width:30px;height:30px}header strong{font-weight:500;border-left:1px solid #414346;margin-left:13px;padding-left:21px;line-height:1.3}small,#note,.dims{font:12px Consolas,monospace;color:#aaa9a3}small{display:block;margin-top:3px}
+#shelf{bottom:16px;left:50%;transform:translateX(-50%);display:flex;padding:6px;gap:5px;border:1px solid #494943;background:#17191bf5;box-shadow:0 9px 30px #0006;border-radius:12px;max-width:98vw;overflow:auto}
+#shelf button{min-width:82px;width:clamp(82px,9.4vw,118px);padding:1px 3px 7px;background:linear-gradient(#333638,#222426);font-size:13px;line-height:17px}
+#shelf button:hover,#shelf button.on{border-color:#edb663;color:#edb663;background:#3b352c}
+#shelf img{display:block;width:100%;height:62px;object-fit:contain;pointer-events:none}
+#note{top:73px;left:50%;transform:translateX(-50%);background:#121415db;color:#d8d6ce;padding:8px 14px;border-radius:5px;white-space:nowrap;text-align:center;pointer-events:none}
+#dist{padding:6px 11px;border-radius:4px;background:#efb868;color:#151717;pointer-events:none;font:bold 14px Consolas;transform:translate(-50%,-140%)}
+aside{top:118px;right:19px;width:211px;background:#191c1ef5;border:1px solid #474844;border-radius:9px;padding:15px;box-shadow:0 12px 28px #0003}
+aside b{font-size:16px;font-weight:600}aside #close{float:right;border:0;padding:2px 7px;font-size:16px}aside p{margin:12px 0 16px}aside label{display:block;margin:8px 0}aside output{float:right;color:#edb663}aside input{width:100%;accent-color:#dbab66;margin:10px 0}aside .row{display:flex;gap:6px}aside .row button{flex:1;font-size:13px}#remove{color:#ffc6b4}
+canvas{display:block;touch-action:none}#space{flex:1}#table{filter:drop-shadow(0 17px 20px #000a);position:absolute;top:63px;width:100%;height:calc(100% - 177px)}[hidden]{display:none!important}
+@media(max-width:1020px){header strong{display:none}header{padding:0 8px;gap:4px}header button{padding:7px 8px;font-size:13px}.brand{font-size:12px}#note{white-space:normal;width:max-content;max-width:94vw}}@media(max-width:735px){.brand{display:none}header{flex-wrap:wrap;justify-content:center;height:auto;min-height:62px}#space{display:none}#shelf{bottom:3px}aside{width:180px;right:4px}#note{font-size:10px;top:82px}#shelf img{height:50px}}
+#casePanel{position:absolute;z-index:4;top:75px;left:18px;width:min(298px,94vw);max-height:calc(100% - 198px);overflow:auto;background:#191c1efc;border:1px solid #53544f;border-radius:10px;padding:17px;box-shadow:0 16px 30px #0007}
+#casePanel strong{font-size:17px;font-weight:600}#casePanel p{font-size:13px;color:#c6c5bd;line-height:1.55}#caseClose{float:right;padding:0 7px;background:none;border:0;font-size:18px}
+#minis{display:flex;align-items:center;gap:7px;color:#f9c77c;border-color:#856641}#minis.on,#placeGuard{color:#151718;background:#edb663}#minis svg{width:16px;height:18px;fill:currentColor}
+#import,#focus{width:100%}
+#casePanel{width:min(332px,94vw)}
+#casePanel .included{display:flex;align-items:center;gap:8px;margin:15px 0 10px;padding:10px 12px 10px 0;border-radius:7px;background:radial-gradient(ellipse at 18% 30%,#464640,#25292a 72%);border:1px solid #504d43}
+.included img{width:43%;height:auto;pointer-events:none}
+.included div{flex:1}.included b{font-size:16px;font-weight:600}
+.included small{font:13px 'Segoe UI',sans-serif;color:#cac3b6}
+#placeGuard{width:100%;font-weight:600;font-size:14px;margin:11px 0 4px}
+#placeGuard:hover{background:#ffd491}#getGuard{display:block;border:none;padding:3px;background:transparent;color:#efc68d;text-decoration:underline;text-underline-offset:3px;font-size:12px;margin:auto}
+#casePanel .own{display:block;margin:16px 0 0;padding-top:14px;border-top:1px solid #414447;font-size:14px}
+#casePanel p{margin:7px 0 12px}#import{border-color:#72614a;color:#f7cc90}#import:hover{background:#453925}
+#caseMsg:empty{display:none}#note.active{color:#ffdc9e;border:1px solid #987747;background:#191813f5}
+#focus{color:#edbd76;margin-bottom:12px}#name,#roster button{overflow-wrap:anywhere}
+#roster button{display:block;width:100%;text-align:left;margin-top:8px;position:relative;padding-right:31px}
+#roster button:after{content:'+';position:absolute;right:12px;top:12px;color:#edb663;font-size:20px}
+#roster button small{font-size:11px}#caseMsg{white-space:normal;margin:12px 0 0}
+#projection{display:flex;align-items:stretch;background:#101213;border:1px solid #424545;border-radius:6px;padding:2px;gap:2px}
+#projection button{background:transparent;border:1px solid transparent;padding:5px 10px;color:#b8b9b6;font-size:13px;line-height:17px;border-radius:4px}
+#projection button:hover{background:#292c2e;color:#fff}
+#projection button[aria-pressed=true]{color:#ffce84;background:#3e3529;border-color:#846743}
+header button{white-space:nowrap}
+@media(max-width:1290px){header strong{display:none}}
+@media(max-width:1100px){header{padding:0 8px;gap:4px}header button{padding:7px 8px;font-size:13px}.brand{font-size:12px}}
+@media(max-width:960px){.brand{display:none}}
+@media(max-width:820px){header{flex-wrap:wrap;justify-content:center;align-content:center;height:auto;min-height:62px}#space{display:none}header button,#projection button{font-size:12px;padding:4px 6px}#projection button{padding:2px 6px}}
+@media(max-width:465px){header{padding:4px;min-height:90px}#table{top:90px;height:calc(100% - 204px)}#note,#casePanel{top:94px}}
+#diceTool{display:flex;align-items:center;gap:7px;border-color:#8f744e;color:#ffd38a}
+#diceTool.on{color:#191a19}
+#lens{position:relative}#fovButton{color:#c6c6be;font-size:13px;padding-inline:9px}#fovValue{font-variant-numeric:tabular-nums;color:#fdc678}#fovButton:disabled{cursor:default}
+#fovPanel,#dicePanel{border:1px solid #54544d;box-shadow:0 12px 32px #0006;background:#191c1ef7;border-radius:10px;padding:15px}
+#fovPanel{position:absolute;z-index:6;top:calc(100% + 12px);left:50%;transform:translateX(-50%);width:230px}
+#resetFov,#closeDice,#soundDice{background:none;border:0;font-size:12px;color:#d0b48e;padding:2px 5px}
+#resetFov{float:right}#fov{width:100%;margin:14px 0 3px;accent-color:#eeb45d;cursor:pointer}
+.ends,.dRow{display:flex;justify-content:space-between;align-items:center}.ends{font:12px Consolas;color:#aea99e}
+#dicePanel{position:absolute;top:115px;left:17px;width:246px;z-index:3;max-height:calc(100% - 235px);overflow:auto}
+#dicePanel strong{font-size:16px}#closeDice{font-size:20px;margin:-5px -5px -3px 4px;color:#dbd6cc}#soundDice{margin-left:auto}
+#quantity{margin-top:14px;border:1px solid #454847;border-radius:6px;padding:3px;background:#101214}#quantity button{padding:3px 12px;font-size:19px}#countDice{color:#ffd399;font-weight:600}
+#dicePanel p{font-size:13px;color:#c8c7c0;line-height:1.5;margin:12px 0}
+#score{border-top:1px solid #464847;padding-top:11px}#score:empty{display:none}
+#score b{font-weight:600;font-size:18px;color:#ffc778}#score small{font:12px 'Segoe UI';color:#e5b581}
+#clearDice{width:100%;margin-top:10px;font-size:13px}
+#faces{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}
+#faces i{background-color:#efe3ca;background-size:cover;border-radius:22%;box-shadow:inset 0 -2px 3px #0004;aspect-ratio:1;font:600 19px/29px 'Segoe UI';text-align:center;color:#872b1d}
+header{z-index:5}
+@media(max-width:1450px){header strong{display:none}}
+@media(max-width:1280px){header{padding:0 8px;gap:4px}header button{padding:7px 8px;font-size:13px}.brand{font-size:12px}}
+@media(max-width:1140px){.brand{display:none}}
+@media(max-width:990px){header{flex-wrap:wrap;justify-content:center;align-content:center;min-height:62px;height:auto}#space{display:none}header button,#projection button,#fovButton{font-size:12px;padding:4px 6px}#projection button{padding:2px 6px}}
+@media(max-width:555px){header{min-height:94px}#fovPanel{position:fixed;top:98px}#table{top:94px;height:calc(100% - 206px)}#note{top:97px}#dicePanel,#casePanel{top:121px;left:6px;width:206px;padding:10px}}
+#lights{position:relative}#lightToggle{padding:7px 9px;display:grid;place-items:center;color:#ffcb80}#lightToggle[aria-expanded=true]{background:#403322;border-color:#ac8450}
+#lightPanel{position:absolute;z-index:6;top:calc(100% + 12px);left:50%;transform:translateX(-50%);width:258px;background:#191c1efc;border:1px solid #54544d;box-shadow:0 12px 32px #0007;border-radius:10px;padding:16px}
+#lightPanel label{display:flex;align-items:center;justify-content:space-between;color:#dedad3;font-size:14px;margin-top:15px}
+#lightPanel output{font:13px Consolas,monospace;color:#fdc678}
+#lightPanel input{width:100%;accent-color:#eeb45d;margin:10px 0 4px;cursor:pointer}
+#lightHelp{white-space:normal;line-height:1.4;margin-top:9px}
+#resetLight{color:#d0b48e;font-size:12px;padding:3px 7px}
+@media(max-width:1520px){header strong{display:none}}@media(max-width:1330px){header{padding:0 8px;gap:4px}header button{padding:7px 8px;font-size:13px}.brand{font-size:12px}}
+@media(max-width:1180px){.brand{display:none}}@media(max-width:1050px){header{flex-wrap:wrap;justify-content:center;align-content:center;min-height:62px;height:auto}#space{display:none}header button,#projection button,#fovButton{font-size:12px;padding:4px 6px}#projection button{padding:2px 6px}#lightToggle{padding:4px 7px}}
+@media(max-width:990px){#lightPanel{position:fixed;top:65px}}@media(max-width:555px){#lightPanel{top:98px}}
+#layoutTools{position:relative;display:flex;align-items:stretch}
+#shuffle{border-radius:5px 0 0 5px;padding-right:10px}
+#densityToggle{background:#edb663;border:1px solid #edb663;border-left-color:#aa7635;color:#251e16;padding:3px 8px;display:grid;place-items:center;border-radius:0 5px 5px 0}
+#densityToggle:hover,#densityToggle[aria-expanded=true]{background:#ffd38d}
+#layoutPanel{position:absolute;right:0;top:calc(100% + 12px);width:272px;z-index:6;padding:15px;border-radius:10px;border:1px solid #54544d;box-shadow:0 12px 32px #0007;background:#191c1efc;max-height:calc(100vh - 92px);overflow:auto}
+#layoutPanel label{font-weight:600;font-size:15px}
+#layoutPanel output{color:#ffc776;font:14px Consolas,monospace}
+#density{accent-color:#edb663;width:100%;margin:12px 0 3px;cursor:pointer}
+#layoutPlan{width:100%;height:auto;margin:12px auto 9px;border-radius:4px}
+#layoutCount{color:#d1cec7;margin:0}
+#resetDensity{font-size:12px;background:none;padding:0 6px;color:#ebbe84;border:0}
+#layoutPanel .controls{display:flex;gap:7px;margin-top:14px}
+#layoutPanel .controls button{flex:1;font-size:13px;padding:8px}
+#useLayout{background:#edb663;color:#191919}
+#useLayout:hover{background:#ffd38d}
+@media(max-height:680px){#layoutPlan{width:min(100%,35vh)}}
+@media(max-width:1570px){header strong{display:none}}@media(max-width:1360px){header{padding:0 8px;gap:4px}header button{padding:7px 8px;font-size:13px}.brand{font-size:12px}}
+@media(max-width:1210px){.brand{display:none}}@media(max-width:1080px){header{flex-wrap:wrap;justify-content:center;align-content:center;min-height:62px;height:auto}#space{display:none}header button,#projection button,#fovButton{font-size:12px;padding:4px 6px}#projection button{padding:2px 6px}}
+@media(max-width:950px){#layoutPanel{position:fixed;right:9px;top:65px}}@media(max-width:555px){#layoutPanel{top:97px;max-height:calc(100vh - 102px)}}
+#hallBackdrop{pointer-events:none;position:absolute;left:0;top:62px;width:100%;height:calc(100% - 62px);filter:blur(1.5px)}
+#lightPanel label.setting{justify-content:flex-start;gap:9px;cursor:pointer}
+#lightPanel input[type=checkbox]{margin:0;width:15px;height:15px}
+#watch,#show{width:100%;margin-top:12px;display:flex;align-items:center;justify-content:space-between;font-size:13px;padding:9px 10px;color:#efc384}
+#watch span,#show span{color:#b9b4aa;font-size:12px}
+#leaveView{display:none}
+body.viewing header,body.viewing #note,body.viewing #shelf,body.viewing aside,body.viewing #dist{display:none}
+body.viewing #table,body.viewing #hallBackdrop{top:0;height:100%}
+body.viewing #leaveView{display:block;position:absolute;bottom:15px;right:16px;background:#14171ad9;z-index:9;color:#f0debb;font-size:13px;animation:fadeHint 4s forwards}
+body.viewing #leaveView:is(:hover,:focus){animation:none}
+@keyframes fadeHint{0%,65%{opacity:1}100%{opacity:0}}
+#lightPanel{width:280px;max-height:calc(100vh - 115px);overflow:auto;scrollbar-width:thin}#lightPanel label{margin-top:11px}
+#lightPanel input{margin:7px 0 0}#lightPanel #macro{display:flex;justify-content:space-between;width:100%;margin-top:7px;color:#efc384;font-size:13px;padding:9px 10px}
+#windPanel,#smokePanel{margin-top:10px;border-block:1px solid #414442;padding:9px 0;color:#dedad3;font-size:14px}
+#windPanel + #smokePanel{margin-top:0;border-top:0}#lightPanel summary{cursor:pointer}#lightPanel summary::marker{color:#b9aa94}
+#windMode,#smokeMode{float:right}#lightPanel summary:hover{color:#ffce84}
+#smokePresets{display:flex;gap:3px;background:#101214;padding:3px;border:1px solid #454847;border-radius:6px;margin:10px 0}
+#smokePresets button{flex:1;background:transparent;border:1px solid transparent;padding:5px;color:#c7c6c0;font-size:13px;border-radius:4px;justify-content:center}
+#smokePresets button:hover{border-color:#856947}
+#smokePresets button[aria-pressed=true]{color:#ffce84;background:#3e3529;border-color:#846743}
+#smokePanel small{display:block;margin-top:7px;font:12px/1.3 Consolas,monospace;color:#aaa9a3}
+#smokePanel small[hidden]{display:none}
+#windGrid{display:grid;grid-template-columns:82px 1fr;align-items:center;gap:14px;margin-top:12px}
+#windDial{width:82px;height:82px;touch-action:none;cursor:crosshair;background:#111416;border:1px solid #595750;border-radius:50%;color:#eca94e}
+#windDial text{fill:#b6b2a9;font:11px Consolas,monospace;text-anchor:middle}
+#windGrid label{margin-top:6px;font-size:13px}#windGrid label:first-child{margin-top:0}
+#windHint{color:#bab7af;font:12px/1.4 'Segoe UI',sans-serif;display:block;margin-top:7px}
+
+#lensDock{display:none;position:absolute;bottom:22px;left:50%;transform:translateX(-50%);background:linear-gradient(120deg,#191c1ffc,#151718f7);border:1px solid #525350;border-radius:12px;box-shadow:0 10px 38px #0506088c;z-index:11;padding:14px 18px;white-space:nowrap;align-items:center;gap:21px}
+body.photo #lensDock{display:flex}body.photo #leaveView{display:none}
+#lensDock .lensInfo{border-right:1px solid #46484a;padding-right:18px}#lensDock b{font-size:15px;letter-spacing:.025em}
+#lensDock label{display:grid;grid-template-columns:auto auto;gap:8px;font-size:13px;align-items:center}
+#lensDock output{font:13px Consolas,monospace;color:#f4c481;justify-self:end}
+#lensDock input{grid-column:1/-1;width:145px;cursor:pointer;accent-color:#edb663;margin:0}
+#lensDock small{font-size:12px;margin-top:6px}
+#lensDock .keys{display:flex;gap:7px}#snap{background:#edb663;color:#151616;border-color:#edb663;font-weight:600}#snap:hover{background:#f7c97c}
+#focusMark{position:fixed;pointer-events:none;z-index:8;width:38px;height:38px;transform:translate(-50%,-50%);border:1px solid #f7d28d;border-radius:50%;box-shadow:0 0 4px #131316}
+#focusMark:before{content:'';position:absolute;inset:15px;background:#ffe5b4;border-radius:50%}
+@media(max-width:940px){#lensDock{white-space:normal;flex-wrap:wrap;justify-content:center;gap:12px;width:max-content;max-width:95vw;padding:12px}#lensDock input{width:115px}}
+@media(max-width:730px){#lensDock{width:340px}#lensDock .lensInfo{border-right:0;width:100%;text-align:center;padding:0}}
+</style>
+<header><div class=brand><svg viewBox="0 0 32 32" fill="none" stroke="#edb663" stroke-width="2"><path d="M2 10 16 3 30 10 16 17Z" fill="#edb66333"/><path d="M2 16 16 23 30 16M2 22 16 29 30 22"/></svg>FOUNDRY</div>
+<strong> Sluice Works <small>36 × 36 in &nbsp; / &nbsp; tabletop</small></strong><div id=space></div>
+<button id=diceTool title="Pick up dice (G)" aria-controls=dicePanel aria-expanded=false><svg viewBox="0 0 20 20" width="17" height="17" fill="currentColor"><rect x="1.5" y="1.5" width="17" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="6" cy="6" r="1.55"/><circle cx="14" cy="14" r="1.55"/><circle cx="14" cy="6" r="1.55"/><circle cx="6" cy="14" r="1.55"/><circle cx="10" cy="10" r="1.55"/></svg>Dice</button><button id=minis aria-controls=casePanel aria-expanded=false><svg viewBox="0 0 20 22"><path d="M6 5a4 4 0 1 1 8 0 4 4 0 1 1-8 0M3 10h14v3h-2l2 4H3l2-4H3zM1 18h18v3H1z"/></svg>Miniatures</button><div id=projection role=group aria-label="Camera projection"><button id=ortho aria-pressed=false title="Orthographic view (P or Numpad 5)">Ortho</button><button id=perspective aria-pressed=true title="Perspective view (P or Numpad 5)">Perspective</button></div><div id=lens><button id=fovButton title="Vertical field of view" aria-controls=fovPanel aria-expanded=false>FOV <span id=fovValue>26°</span></button><div id=fovPanel hidden><label for=fov>Field of view</label><button id=resetFov>Reset</button><input type=range min=15 max=70 step=1 value=26 id=fov><div class=ends><span>15°</span><span>70°</span></div></div></div><div id=lights><button id=lightToggle title="Table lighting" aria-label="Table lighting" aria-expanded=false aria-controls=lightPanel><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M1 12h2M21 12h2M4.2 4.2l1.5 1.5m12.6 12.6 1.5 1.5M4.2 19.8l1.5-1.5M18.3 5.7l1.5-1.5"/></svg></button>
+<div id=lightPanel hidden><div class=dRow><b>Table lighting</b><button id=resetLight>Reset</button></div>
+<label class=setting><input type=checkbox id=hallSwitch checked>Furnace hall</label><label class=setting><input type=checkbox id=flagMotion checked>Banners &amp; steam</label>
+<label for=ambient>Ambient occlusion <output id=ambientValue></output></label><input id=ambient type=range min=0 max=160 step=5 value=160>
+<label for=reflection>HDR environment <output id=reflectionValue></output></label><input id=reflection type=range min=0 max=200 step=5 value=50>
+<label for=matGrain>Leather grain <output id=grainValue></output></label><input type=range id=matGrain min=0 max=180 step=5 value=80>
+<label for=bounce>Bounced light <output id=bounceValue></output></label><input type=range id=bounce min=0 max=200 step=5 value=100>
+<label for=specular>Reflections <output id=specularValue></output></label><input type=range id=specular min=0 max=200 step=5 value=55>
+<label for=air>Atmosphere <output id=airValue></output></label><input type=range id=air min=0 max=200 step=5 value=95>
+<details id=windPanel>
+<summary>Table wind <output id=windMode></output></summary>
+<div id=windGrid>
+<svg id=windDial viewBox="0 0 90 90" aria-hidden=true>
+<circle cx="45" cy="45" r="34" fill="none" stroke="#827865" stroke-dasharray="1 5.676"/>
+<text x="45" y="10">0</text><text x="82" y="49">90</text><text x="45" y="88">180</text><text x="10" y="49">270</text>
+<g id=windArrow><path fill="#926b39" d="M45 73L39 45H51Z"/><path fill="#ffc574" d="M45 15L53 49L45 45L37 49Z"/><circle cx="45" cy="45" r="3" fill="#fff2c4"/></g>
+</svg>
+<div><label for=windDirection>Direction <output id=windDirectionValue></output></label><input type=range min=0 max=360 step=1 value=90 id=windDirection>
+<label for=windStrength>Strength <output id=windStrengthValue></output></label><input type=range min=0 max=100 step=1 value=55 id=windStrength></div>
+</div>
+<small id=windHint></small>
+</details>
+<details id=smokePanel>
+<summary>Reactor smoke <output id=smokeMode>Wisps</output></summary>
+<div id=smokePresets role=group aria-label="Smoke presets"><button id=smokeOff>Off</button><button id=smokeWisps>Wisps</button><button id=smokePlume>Plume</button></div>
+<label for=smokeDensity>Density <output id=smokeDensityValue></output></label><input type=range id=smokeDensity min=0 max=160 step=5 value=15>
+<label for=smokeRise>Rise <output id=smokeRiseValue></output></label><input type=range id=smokeRise min=1 max=6 step=0.25 value=3.25>
+<small id=windDrift></small>
+<small id=steamInfo hidden>Reactor steam</small><small id=smokeNote hidden></small>
+</details>
+<button id=show>Showcase view <span>V</span></button><button id=macro>Macro camera <span>M</span></button><small id=lightHelp>Set occlusion to zero for faster movement on slower devices.</small></div></div><button id=top>Overhead</button><button id=measure>Measure</button><button id=bridge>Bridge</button><button id=undo title="Undo the last layout change (Ctrl + Z)">Undo</button><button id=clear>Clear</button><button id=load>Open</button><button id=save>Save</button><div id=layoutTools><button id=shuffle>New layout</button><button id=densityToggle aria-controls=layoutPanel aria-label="Layout density" aria-expanded=false><svg width="15" height="15" viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" stroke="currentColor" stroke-width="1.8" fill="none"/></svg></button>
+<section id=layoutPanel hidden><div class=dRow><label for=density>Terrain density</label><output id=densityValue></output></div>
+<input type=range id=density min=0 max=100 step=5 value=50>
+<div class=ends><span>Sparse</span><button id=resetDensity>Reset</button><span>Dense</span></div>
+<canvas id=layoutPlan width=480 height=480 aria-label="Overhead layout preview"></canvas>
+<small id=layoutCount></small><div class=controls><button id=different>Reroll</button><button id=useLayout>Use layout</button></div><button id=watch title="Replace the current table with the example scene">Load Furnace Watch <span>7 Wardens</span></button></section></div><input id=file hidden type=file accept=".json,.foundry,.glb"></header><div id=focusMark hidden></div><section id=lensDock aria-label="Macro photography">
+<div class=lensInfo><b>Macro camera</b> &nbsp; <output id=focusText>—</output><small>Click to focus · Double-click to frame</small></div>
+<label>Aperture <output id=stopText>f/3.5</output><input type=range min=0 max=8 step=1 value=3 id=fStop></label>
+<label>Exposure <output id=evText>0.0 EV</output><input type=range min=-2 max=2 step=0.1 value=0 id=ev></label>
+<div class=keys><button id=snap>Save photo</button><button id=exitLens title="Return to the table (Escape)">Done</button></div></section>
+<button id=leaveView>Back to table · V / Esc</button>
+<div id=note role=status></div><div id=dist hidden></div><canvas id=table></canvas>
+<section hidden id=dicePanel aria-label="Dice tray">
+<div class=dRow><strong>Dice tray</strong><button id=soundDice aria-pressed=true title="Toggle dice sounds">Sound on</button><button id=closeDice aria-label="Close dice tray">×</button></div>
+<div id=quantity class=dRow><button id=fewer aria-label="One fewer die">−</button><b id=countDice>6 dice</b><button id=more aria-label="One more die">+</button></div>
+<p>Left-drag on the board and release to throw. Drag a die to move it. Alt-drag to reroll it, or Shift-drag for the whole handful.</p>
+<div id=score aria-live=polite></div>
+<button id=clearDice>Clear dice</button>
+</section>
+<section id=casePanel hidden><button id=caseClose aria-label="Close case">×</button><strong>Miniatures</strong>
+<div class=included><img alt="Painted Warden in teal and brass" src="data:image/png;base64,__THUMB__"><div><b>Warden</b><small>Tithe Guard · Painted</small><button id=placeGuard>Place Warden</button><button id=getGuard>Save model (.glb)</button></div></div>
+<p>Choose <b>Place Warden</b>, then click a spot on the board.</p>
+<b class=own>Your miniatures</b>
+<p>In Foundry, click <b>+ Case</b> to send a copy here. You can also press <b>S</b> there to save a model and import it below.</p><button id=import>Import a Foundry model (.glb)…</button><input id=glb hidden type=file accept=".glb"><small id=caseMsg></small><div id=roster></div></section>
+<aside hidden><button id=close aria-label="Deselect">×</button><b id=name></b><p class=dims id=dims></p>
+<button hidden id=stand style="width:100%;background:#edb663;color:#181a1d;margin-bottom:8px">Stand up &nbsp; · &nbsp; R</button><button hidden id=focus>Focus &nbsp; · &nbsp; F</button><label id=rotate>Rotation <output id=angle></output><input id=turn type=range min=0 max=360 step=.1></label>
+<div class=row><button id=copy title="Duplicate (D)">Duplicate</button><button id=remove>Remove</button></div></aside>
+<div id=shelf></div><script id=guardData type="application/octet-stream" data-id="__GUARDID__">__GUARD__</script><script>__SCENE__</script></html>
