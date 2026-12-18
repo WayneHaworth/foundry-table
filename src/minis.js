@@ -7,9 +7,25 @@ let storedGuard;
 async function guardBlob(){
  const src=$('guardData').dataset.src;
  if(!storedGuard&&src){
-  const response=await fetch(src);
-  if(!response.ok)throw Error('Could not load Warden');
-  const file=await response.blob();
+  const packed=$('guardData').dataset.packed;
+  let file;
+  if(packed&&window.DecompressionStream){
+   try{
+    const response=await fetch(packed);
+    if(!response.ok)throw Error('Packed Warden unavailable');
+    const bytes=await response.blob();
+    const header=new Uint8Array(await bytes.slice(0,2).arrayBuffer());
+    // Some hosts automatically decode gzip in transit.
+    file=header[0]===31&&header[1]===139
+     ?await new Response(bytes.stream().pipeThrough(new DecompressionStream('gzip'))).blob()
+     :bytes
+   }catch{file=null}
+  }
+  if(!file){
+   const response=await fetch(src);
+   if(!response.ok)throw Error('Could not load Warden');
+   file=await response.blob()
+  }
   if(await caseId(file)!==guardId)throw Error('Incomplete Warden');
   storedGuard=file
  }

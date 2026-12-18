@@ -343,6 +343,14 @@ function resolveCrowding(){
 }
 hint.textContent='Preparing the table…';
 R.init().then(()=>{
- try{restore(JSON.parse(localStorage.getItem(key)))}catch{generate(true)}
+ try{
+  const previous=JSON.parse(localStorage.getItem(key));
+  // Only migrate the built-in Warden in browser layouts. Imported saves
+  // contain the original model and must retain its content hash.
+  for(const o of previous.figures||[]){
+   if(o.asset==='985b20e25f70797924dc9523dded10beedb46cd1cf1e439037ee9604280eb8e7')o.asset=guardId
+  }
+  restore(previous)
+ }catch{generate(true)}
  resize();recollect();setTool();resumeCase()
 }).catch(err=>{console.error(err);hint.textContent='Physics could not start. Reopen Foundry Table in Chrome or Edge.'})
