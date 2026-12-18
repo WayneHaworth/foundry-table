@@ -30,7 +30,7 @@ function dieFace(value){
 const dieGeo=new RoundedBoxGeometry(dieSize,dieSize,dieSize,5,rounding);
 const diceMaterials=values.map(dieFace),diceMeshes=[];
 for(const m of diceMaterials)m.userData.tablePiece=true;
-let handful=6,shownRoll='',soundOn=true,diceAudio,clackBuffer,lastClack=0;
+let handful=3,shownRoll='',soundOn=true,diceAudio,clackBuffer,lastClack=0;
 const dicePanel=$('dicePanel');
 function validateDice(data){
  data.dice??=[];
@@ -58,10 +58,12 @@ function diceView(){
 }
 function syncDice(){
  diceView();
+ syncTrays();
  const open=tool==='dice';
  dicePanel.hidden=!open;$('diceTool').classList.toggle('on',open);$('diceTool').setAttribute('aria-expanded',String(open));
  if(!open)return;
- $('countDice').textContent=handful+(handful===1?' die':' dice');
+ const heldCount=drag?.action==='throw'?(drag.place?1:drag.parts.length):handful;
+ $('countDice').textContent=heldCount+(heldCount===1?' die':' dice');
  $('fewer').disabled=handful===1;$('more').disabled=handful===12;
  $('clearDice').hidden=!layout.dice.length;
  const rolling=run?.dice?.some(d=>!d.body.isSleeping()),held=drag?.action==='throw';
@@ -85,8 +87,9 @@ function syncDice(){
 }
 $('diceTool').onclick=()=>{if(!drag)setTool(tool==='dice'?'':'dice')};
 $('closeDice').onclick=()=>setTool();
-$('fewer').onclick=()=>{handful=Math.max(1,handful-1);syncDice()};
-$('more').onclick=()=>{handful=Math.min(12,handful+1);syncDice()};
+$('fewer').onclick=()=>adjustTray(activeTray,-1);
+$('more').onclick=()=>adjustTray(activeTray,1);
+$('throwTray').onclick=()=>throwTray(activeTray);
 $('clearDice').onclick=()=>{remember();layout.dice=[];sync();storeMap()};
 function armSound(){
  if(!soundOn||!window.AudioContext)return;
@@ -160,14 +163,17 @@ function beginThrow(e,die){
  }
  if(!one)layout.dice=Array.from({length:handful},()=>({p:[0,0,0],q:[0,0,0,1]}));
  const ids=one?[die]:layout.dice.map((_,i)=>i);
- const cols=Math.ceil(Math.sqrt(ids.length)),rows=Math.ceil(ids.length/cols);
- const parts=ids.map((id,j)=>{
-  const row=Math.floor(j/cols),n=Math.min(cols,ids.length-row*cols);
-  return {id,offset:new V((j%cols-(n-1)*.5)*1.16,Math.random()*.15,(row-(rows-1)*.5)*1.16).applyAxisAngle(up,theta),
-   r:new Q().random(),speed:new V().randomDirection()}
- });
+ const parts=diceCluster(ids,theta);
  drag={action:'throw',before:prev,parts,samples:[],start:e.timeStamp,one,object:new R.Ball(.704)};
  canvas.style.cursor='grabbing';swingDice(e);sync()
+}
+function diceCluster(ids,angle){
+ const cols=Math.ceil(Math.sqrt(ids.length)),rows=Math.ceil(ids.length/cols);
+ return ids.map((id,j)=>{
+  const row=Math.floor(j/cols),n=Math.min(cols,ids.length-row*cols);
+  return {id,offset:new V((j%cols-(n-1)*.5)*1.16,Math.random()*.15,(row-(rows-1)*.5)*1.16).applyAxisAngle(up,angle),
+   r:new Q().random(),speed:new V().randomDirection()}
+ })
 }
 function moveDie(e,d){
  const die=layout.dice[d.id];
@@ -205,8 +211,14 @@ function swingDice(e){
  const height=Math.min(focus.y+2.45,camera.position.y-.8);
  let centre=rc.ray.intersectPlane(new T.Plane(up,-height),new V())||floor||focus.clone();
  if(!Number.isFinite(centre.x)||centre.distanceTo(focus)>55)centre=focus.clone();
- const extent=d.one ? .74 : 2.99;
+ const extent=d.parts.length===1 ? .74 : 2.99;
  centre.x=limit(centre.x,18-extent);centre.z=limit(centre.z,18-extent);centre.y=Math.max(2.15,centre.y);
+ positionCluster(d,centre,t,extent);
+ d.samples.push({t,x:e.clientX,y:e.clientY});
+ while(d.samples.length>2&&d.samples[1].t<t-98)d.samples.shift();
+ diceView();redraw()
+}
+function positionCluster(d,centre,t,extent){
  // Lift over solid obstacles instead of releasing inside a deck or miniature.
  let y=centre.y;
  const near=scenery().filter(s=>!s.ground&&Math.hypot(s.p.x-centre.x,s.p.z-centre.z)<extent+s.size);
@@ -217,7 +229,7 @@ function swingDice(e){
    const w=transform(f).p;
    if(Math.hypot(w.x-p.x,w.z-p.z)<a.r+.75)y=Math.max(y,w.y+a.h+.78)
   }
-  if(d.one)for(const [i,die] of layout.dice.entries())if(i!==part.id&&Math.hypot(die.p[0]-p.x,die.p[2]-p.z)<1.43)y=Math.max(y,die.p[1]+1.43)
+  if(d.one)for(const [i,die] of layout.dice.entries())if(!d.parts.some(p=>p.id===i)&&Math.hypot(die.p[0]-p.x,die.p[2]-p.z)<1.43)y=Math.max(y,die.p[1]+1.43)
  }
  const unit=new Q();
  for(let k=0;k<24;k++){
@@ -233,14 +245,11 @@ function swingDice(e){
   const die=layout.dice[part.id];die.p=centre.clone().add(part.offset).toArray();
   die.q=part.r.clone().multiply(new Q().setFromAxisAngle(part.speed,(t-d.start)*.005)).toArray()
  }
- d.samples.push({t,x:e.clientX,y:e.clientY});
- while(d.samples.length>2&&d.samples[1].t<t-98)d.samples.shift();
- diceView();redraw()
 }
 function releaseDice(d,e){
  canvas.style.cursor='grab';
  if(e?.type!=='pointerup'){
-  layout.dice=JSON.parse(d.before).dice||[];sync();return
+  const prior=JSON.parse(d.before);layout.dice=prior.dice||[];layout.trays=prior.trays;sync();return
  }
  if(d.place){
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>3)moveDie(e,d);else d.ok=false;
@@ -258,7 +267,10 @@ function releaseDice(d,e){
  // Compress the fastest flicks while keeping the release direction.
  const speed=39*Math.tanh(v.length()/52);
  if(speed)v.setLength(speed);
- const launch=new Map();
+ launchCluster(d,v)
+}
+function launchCluster(d,v){
+ const speed=v.length(),launch=new Map();
  for(const part of d.parts){
   const velocity=v.clone().applyAxisAngle(up,(Math.random()-.5)*.25).multiplyScalar(.85+Math.random()*.28);
   velocity.x+=part.offset.x*1.2+(Math.random()-.5)*3;
@@ -269,4 +281,80 @@ function releaseDice(d,e){
   launch.set(part.id,{v:velocity,w:spin})
  }
  remember(d.before);simulate(null,launch);sync()
+}
+
+// Each stand keeps its own next throw. Dice on the board only change at release.
+let activeTray=0;
+function trayCounts(){
+ if(!Array.isArray(layout.trays)||layout.trays.length!==2||!layout.trays.every(n=>Number.isInteger(n)&&n>=1&&n<=12))layout.trays=[3,3];
+ return layout.trays
+}
+function syncTrays(){
+ const counts=trayCounts();
+ handful=counts[activeTray];
+ $('trayName').textContent=activeTray?'Crew dice':'Guard dice';
+ for(const s of stands){
+  const n=counts[s.team.side];
+  if(s.trayDice.length!==n)s.fillTray(n);
+  for(const b of s.buttons)b.top.material.color.setScalar((n===1&&b.action===-1)||(n===12&&b.action===1) ? .38 : 1)
+ }
+}
+function pressKey(s,action){
+ const b=s.buttons.find(v=>v.action===action);
+ b.top.position.y=.075;b.key.position.y=-.02;redraw();
+ clearTimeout(b.reset);
+ b.reset=setTimeout(()=>{b.top.position.y=.15;b.key.position.y=.055;redraw()},115)
+}
+function adjustTray(side,delta){
+ if(drag||!layout)return;
+ activeTray=side;
+ const counts=trayCounts();
+ counts[side]=T.MathUtils.clamp(counts[side]+delta,1,12);
+ syncDice();redraw();storeMap()
+}
+function throwTray(side){
+ if(drag||!layout)return;
+ activeTray=side;settleNow();armSound();setTool('dice');
+ const before=JSON.stringify(layout),sign=side?-1:1;
+ layout.dice=Array.from({length:handful},()=>({p:[0,0,0],q:[0,0,0,1]}));
+ const parts=diceCluster(layout.dice.map((_,i)=>i),side?pi:0);
+ const d={parts,before,object:new R.Ball(.704),start:0};
+ positionCluster(d,new V(sign*12.6,2.7,sign*14.8),0,3);
+ launchCluster(d,new V(-sign*(13+Math.random()*4),0,-sign*(12+Math.random()*4)))
+}
+
+function takeDie(s,e){
+ activeTray=s.team.side;
+ setTool('dice');canvas.setPointerCapture(e.pointerId);
+ drag={action:'tray',x:e.clientX,y:e.clientY};
+ canvas.style.cursor='grabbing';
+ hint.textContent='Drag to throw one die   ·   Wheel changes handful'
+}
+function startTrayThrow(e){
+ settleNow();armSound();
+ const before=JSON.stringify(layout);
+ layout.dice=[{p:[0,0,0],q:[0,0,0,1]}];
+ drag={action:'throw',before,parts:diceCluster([0],theta),samples:[],start:e.timeStamp,one:false,object:new R.Ball(.704)};
+ swingDice(e);sync()
+}
+function wheelDice(e){
+ if(!e.deltaY)return;
+ if(drag.action==='tray')startTrayThrow(e);
+ const d=drag;
+ const n=d.place?1:d.parts.length;
+ const next=T.MathUtils.clamp(n+(e.deltaY<0?1:-1),1,12-layout.dice.length+n);
+ if(next===n){
+  hint.textContent=n+' in hand   ·   '+(n===1&&e.deltaY>0?'Minimum one die':'12 dice maximum on the table');
+  return
+ }
+ // The original die retains its index. Only extras appended to this hand
+ // can be removed, so previously set-aside results stay on the board.
+ const ids=d.place?[d.id]:d.parts.map(p=>p.id);
+ if(next>n)ids.push(layout.dice.push({p:[0,0,0],q:[0,0,0,1]})-1);
+ else{ids.pop();layout.dice.pop()}
+ d.place=false;d.parts=diceCluster(ids,theta);d.one=!!d.one||d.id!==undefined;
+ d.samples??=[];d.start=e.timeStamp;d.object??=new R.Ball(.704);
+ trayCounts()[activeTray]=next;
+ swingDice(e);sync();
+ hint.textContent=next+' in hand   ·   Wheel to adjust   ·   Release to throw'
 }

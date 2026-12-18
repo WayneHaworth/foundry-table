@@ -35,12 +35,21 @@ export function dressBase(asset,role){
  const {geom,id}=asset,{position:p,uv}=geom.attributes;
  const start=p.count-18*segments, offset=geom.index.count-9*side-2*cap;
  if(offset<0||geom.index.getX(offset)!==start||Math.abs(p.getY(start+16*segments)-.0018)>.00001)return;
- let seed=parseInt(id.slice(0,8),16);
+ const width=role==="Kiln"?1.25:1;
+ // Keep the same groundwork through changes to the Cinderjaw paint.
+ const baseSeed={
+  'Foreman':0x9bee315a,
+  'Hook Runner':0xd99e807c,
+  'Kiln':0x1d0bea3f,
+  'Stack Jumper I':0x913249af,
+  'Stack Jumper II':0x66d87d49,
+ };
+ let seed=baseSeed[role]??parseInt(id.slice(0,8),16);
  const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
  // Work in millimetres. Bin the soles, knees and any low gear at half-mm intervals.
  const cells=new Set(),feet=[];
  for(let i=0;i<start;i++)if(p.getY(i)<.0031){
-  const x=Math.round(p.getX(i)*2000),z=Math.round(p.getZ(i)*2000),key=x*128+z;
+  const x=Math.round(p.getX(i)*2000/width),z=Math.round(p.getZ(i)*2000/width),key=x*128+z;
   if(!cells.has(key)){cells.add(key);feet.push([x/2,z/2])}
  }
  const clear=(x,z,r)=>feet.every(([a,b])=>(x-a)**2+(z-b)**2>r*r);
@@ -160,13 +169,13 @@ export function dressBase(asset,role){
  geo.setAttribute('color',new T.Float32BufferAttribute(colours,3));
  geo.computeVertexNormals();
  asset.debris=new T.Mesh(geo,scatter);
- asset.debris.scale.setScalar(.001);asset.debris.receiveShadow=true;
+ asset.debris.scale.set(.001*width,.001,.001*width);asset.debris.receiveShadow=true;
 
  const map=new T.CanvasTexture(canvas);
  map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const ash=new T.MeshStandardMaterial({map,roughness:.94,bumpMap:map,bumpScale:.00014});
  ash.userData.miniature=true;
- for(let i=start+16*segments;i<p.count;i++)uv.setXY(i,.5+p.getX(i)/.0284,.5-p.getZ(i)/.0284);
+ for(let i=start+16*segments;i<p.count;i++)uv.setXY(i,.5+p.getX(i)/(.0284*width),.5-p.getZ(i)/(.0284*width));
  // Move the underside cap beside the bevel to batch each finish into one draw.
  const indices=geom.index.array,top=offset+8*side;
  const underside=indices.slice(top+side,top+side+cap);

@@ -1,0 +1,137 @@
+import * as T from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+// The stamp on the field sheet is also the silhouette used for the small tabs.
+export const marks=[
+ 'M47 2L47 23L20 50L41 71V43L50 34L59 43V71L80 50L53 23V2L100 50L50 100L0 50Z',
+ 'M45 2V19A31 31 0 0 0 19 45H2A48 48 0 0 1 45 2ZM55 2A48 48 0 0 1 98 45H81A31 31 0 0 0 55 19ZM98 55A48 48 0 0 1 55 98V81A31 31 0 0 0 81 55ZM45 98A48 48 0 0 1 2 55H19A31 31 0 0 0 45 81Z'
+];
+const tau=2*Math.PI;
+import {artwork} from './dossier.js';
+const stock=new T.MeshStandardMaterial({color:0xb1a28b,roughness:.93});
+const brass=new T.MeshStandardMaterial({color:0xbd8747,metalness:.57,roughness:.46});
+const tray=new T.MeshStandardMaterial({color:0x241e1b,roughness:.82});
+const boardW=35.6,boardH=8.8;
+export const sheetW=297/25.4,sheetH=210/25.4;
+export const sheetX=-11.61,trayX=14.48;
+function printCard(team,slots){
+ const {side,title}=team,cvs=document.createElement('canvas');
+ const unit=108,w=cvs.width=Math.round(boardW*unit),h=cvs.height=Math.round(boardH*unit);
+ const c=cvs.getContext('2d'),gold=side?'#ffc44d':'#fbe2a0',cream='#fff6d9';
+ const base=side?'#983928':'#338fbc',dark=side?'#561f19':'#123f5c';
+ const mid=w/2+2.76*unit;
+ function rect(x,y,a,b,color){c.fillStyle=color;c.fillRect(x,y,a,b)}
+ function print(s,x,y,size,color=gold,face){
+  c.textBaseline='middle';c.textAlign='center';
+  c.font=(side&&!face?'normal ':'bold ')+size+'px '+(face||(side?'Impact, sans-serif':'Cinzel, Georgia, serif'));
+  c.fillStyle=color;c.fillText(s,x,y)
+ }
+ function stamp(x,y,size,col){
+  c.save();c.translate(x,y);c.scale(size/100,size/100);if(side)c.rotate(-.17);
+  c.translate(-50,-50);c.fillStyle=col;c.fill(new Path2D(marks[side]));c.restore()
+ }
+ rect(0,0,w,h,base);
+ const tx=w/2+trayX*unit;
+ rect(tx-320,0,680,h,dark);
+ rect(0,0,1333,h,dark);
+ rect(1340,0,5,h,gold);rect(tx-332,0,5,h,gold);
+ c.lineWidth=5;c.strokeStyle=gold;c.strokeRect(17,17,w-34,h-34);
+ c.lineWidth=2;c.strokeRect(26,26,w-52,h-52);
+ for(const x of [1365,tx-358])for(const y of [48,h-48]){
+  c.save();c.translate(x,y);c.rotate(Math.PI/4);rect(-9,-9,18,18,gold);c.restore()
+ }
+ // Flat two-ink print with an overprinted keyline and registered crest.
+ for(const dir of [-1,1]){
+  rect(mid+dir*155,155,dir*568,5,gold);
+  rect(mid+dir*184,169,dir*539,2,gold);
+  for(let i=0;i<3;i++)rect(mid+dir*(740+i*14),132,dir*7,55,gold)
+ }
+ stamp(mid,156,187,dark);stamp(mid,151,187,gold);
+ const word=title.toUpperCase().split('').join(side?' ':' ');
+ print(word,mid,331,side?95:107,dark);
+ print(word,mid,325,side?95:107,cream);
+ for(const {name,x} of slots){
+  const u=w/2+x*unit,y=560,r=name==='Kiln'?105:89;
+  c.beginPath();c.arc(u,y,r,0,tau);c.fillStyle=dark;c.fill();c.strokeStyle=gold;c.lineWidth=4;c.stroke();
+  c.beginPath();c.arc(u,y,r-10,0,tau);c.lineWidth=1;c.stroke();
+  const labels={'Rifleman Aiming':'RIFLEMAN','Rifleman Kneeling':'RIFLEMAN','Drum Gunner':'GUNNER','Hook Runner':'HOOK RUNNER','Stack Jumper I':'JUMPER','Stack Jumper II':'JUMPER'};
+  print(labels[name]||name.toUpperCase(),u,715,side?32:30,cream,side?'Arial':'Cinzel, Georgia, serif')
+ }
+ rect(mid-781,780,1562,2,gold);
+ c.save();
+ if(side){c.letterSpacing='3px';c.wordSpacing='6px'}
+ print(team.inscription.toUpperCase(),mid,851,side?59:49,cream);
+ c.restore();
+ print('D I C E',tx,151,52);
+
+ const a=c.getImageData(0,0,w,h);
+ let seed=8476;
+ for(let i=0;i<a.data.length;i+=4){
+  seed=Math.imul(seed,16807)>>>0;
+  const grain=(seed/4294967296-.5)*16;
+  a.data[i]+=grain;a.data[i+1]+=grain;a.data[i+2]+=grain
+ }
+ c.putImageData(a,0,0);
+ const map=new T.CanvasTexture(cvs);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+ return new T.MeshStandardMaterial({map,roughness:.89})
+}
+
+export function makeStand(team,die,materials,used){
+ const group=new T.Group(),sign=team.side?-1:1;
+ group.position.set(0,-.336,sign*22.75);group.rotation.y=team.side?Math.PI:0;
+ const slots=team.names.map((name,i)=>({name,x:2.76+(i-(team.names.length-1)/2)*(team.side?2.92:2.08)}));
+ function add(geo,mat,x,y,z,flat=false,parent=group){
+  const m=new T.Mesh(geo,mat);m.position.set(x,y,z);
+  if(flat)m.rotation.x=-Math.PI/2;
+  m.receiveShadow=true;m.castShadow=!flat;parent.add(m);return m
+ }
+ const slab=(w,d,h,mat,x,y,z,r=.04)=>add(new RoundedBoxGeometry(w,h,d,2,r),mat,x,y,z);
+ slab(boardW,boardH,.084,stock,0,-.10,0,.027);
+ add(new T.PlaneGeometry(boardW-.03,boardH-.03),printCard(team,slots),0,-.054,0,true);
+ const sheet=new T.Group();sheet.position.set(sheetX,-.027,0);group.add(sheet);
+ const edges=add(new T.BoxGeometry(sheetW,sheetH,.013),new T.MeshStandardMaterial({color:0xc7cdc9,roughness:.27}),0,0,0,true,sheet);
+ const faces=[0,1].map(side=>{
+  const print=artwork(team,marks[team.side],side,used);
+  const map=new T.CanvasTexture(print.page);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
+  const mat=new T.MeshPhysicalMaterial({map,roughness:.58,clearcoat:.68,clearcoatRoughness:.19});
+  const face=add(new T.PlaneGeometry(sheetW,sheetH),mat,0,side?-.012:.012,0,true,sheet);
+  if(side)face.rotation.set(-Math.PI/2,Math.PI,0);
+  return {...print,face}
+ });
+ const dx=trayX;
+ slab(5,4.48,.12,tray,dx,.015,0);
+ for(const i of [-1,1]){
+  slab(5.17,.17,.35,tray,dx,.137,i*2.25);
+  slab(.17,4.51,.35,tray,dx+i*2.5,.137,0);
+  for(const j of [-1,1])slab(.24,.24,.37,brass,dx+i*2.46,.14,j*2.22)
+ }
+ const trayDice=[];
+ function fillTray(count){
+  while(trayDice.length>count)group.remove(trayDice.pop());
+  while(trayDice.length<count)trayDice.push(add(die,materials,dx,.481,0));
+  const cols=Math.ceil(Math.sqrt(count)),rows=Math.ceil(count/cols);
+  trayDice.forEach((m,i)=>{
+   const j=Math.floor(i/cols),n=Math.min(count-j*cols,cols);
+   const spacing=cols===4?1.12:1.34;
+   const x=(i%cols-(n-1)/2)*spacing,z=(j-(rows-1)/2)*1.22;
+   m.position.set(dx+x+.066*Math.sin(3.8*i),.481,z+.115*Math.sin(1.53*i));
+   m.rotation.set((i%3)*Math.PI/2,.22*Math.sin(3+i*4.6),(i%4)*Math.PI/2,'YXZ')
+  })
+ }
+ fillTray(3);
+ const buttons=[];
+ for(const [label,x,w,action] of [['−',-1.98,1.08,-1],['THROW',0,2.56,0],['+',1.98,1.08,1]]){
+  const el=document.createElement('canvas');el.width=Math.round(180*w);el.height=180;
+  const ctx=el.getContext('2d');
+  ctx.fillStyle=action?'#232328':'#e3ad5e';ctx.fillRect(0,0,el.width,180);
+  ctx.fillStyle=action?'#ffe0a2':'#301e16';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.font=action?'bold 136px Arial':'bold 92px Arial';
+  ctx.fillText(label,el.width/2,97);
+  const tex=new T.CanvasTexture(el);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
+  const key=slab(w,1.04,.18,brass,dx+x,.055,3.21,.077);
+  const top=add(new T.PlaneGeometry(w-.095,.94),new T.MeshStandardMaterial({map:tex,roughness:.5}),dx+x,.15,3.21,true);
+  top.userData.trayKey=key.userData.trayKey=action;
+  buttons.push({key,top,action})
+ }
+ return {group,slots,team,sheet,faces,current:0,buttons,fillTray,trayDice}
+}

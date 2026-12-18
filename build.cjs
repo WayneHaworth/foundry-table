@@ -1,15 +1,15 @@
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),zlib=require('node:zlib');
 const read=file=>fs.readFileSync(file,'utf8');
 const offline=process.argv[2];
-const names=['Sergeant','Rifleman','Rifleman Aiming','Rifleman Kneeling','Lookout','Grenadier','Drum Gunner'];
+const names=['Sergeant','Rifleman','Rifleman Aiming','Rifleman Kneeling','Lookout','Grenadier','Drum Gunner','Foreman','Kiln','Hook Runner','Stack Jumper I','Stack Jumper II'];
 const base64=file=>fs.readFileSync('src/'+file).toString('base64');
 const terrain=Object.fromEntries(['deck','tower'].map(k=>[k,base64(k+'.bin')]));
-const code=['case','table','minis','physics','dice'].map(k=>read('src/'+k+'.js')).join('\n').replace('__TITHE__',()=>JSON.stringify(terrain));
+const code=['case','table','minis','physics','dice','fieldbook','sheets'].map(k=>read('src/'+k+'.js')).join('\n').replace('__CINZEL__',()=>base64('cinzel.ttf')).replace('__TITHE__',()=>JSON.stringify(terrain));
 const out=require('esbuild').buildSync({
  stdin:{contents:code,resolveDir:path.resolve('src'),loader:'js'},
  bundle:true,minify:true,write:false,format:'iife',target:'es2022'
 }).outputFiles[0].text;
-let page=read('src/table-frame.html');
+let page=read('src/table-frame.html').replace('</style>',()=>read('src/book.css')+'</style>');
 const models=names.map(name=>{
  const slug=name.toLowerCase().replaceAll(' ','-');
  const src='assets/'+slug+'.glb.gz';
@@ -21,5 +21,5 @@ const models=names.map(name=>{
  return offline?{name,id,packed:bytes.toString('base64')}:{name,id,src:src+'?v='+id.slice(0,12)}
 });
 page=page.replace('__SCENE__',()=>out).replace('__SQUAD__',()=>JSON.stringify(models));
-const notices=read('node_modules/three/LICENSE')+'\nRapier 3D, @dimforge/rapier3d-compat\n'+read('node_modules/@dimforge/rapier3d-compat/LICENSE');
+const notices=read('src/cinzel-license.txt')+'\n'+read('node_modules/three/LICENSE')+'\nRapier 3D, @dimforge/rapier3d-compat\n'+read('node_modules/@dimforge/rapier3d-compat/LICENSE');
 fs.writeFileSync(offline||'docs/index.html',page+'\n<!--'+notices+'-->');

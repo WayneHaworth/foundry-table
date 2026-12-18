@@ -63,7 +63,7 @@ export function makePlan(level,types,anchor,seed){
  }
  assignLevels(plan,types,level,random,()=>next++);
  // Leave the near edge clear for two staggered ranks.
- blocked.push(footprint({x:0,z:14.15,a:0},7.2,3.7));
+ blocked.push(footprint({x:0,z:14.15,a:0},7.2,3.7),footprint({x:0,z:-14.15,a:0},7.2,3.7));
  for(const o of d?[d,c]:c?[c]:[a,b]){
   const x=o.x+Math.sin(o.a)*5,z=o.z+Math.cos(o.a)*5;
   const stair=footprint({kind:'stairs',x,z,a:o.a});

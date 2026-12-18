@@ -291,7 +291,7 @@ function sweep(s,e){
  sync()
 }
 function releaseHand(d,e){
- const s=e?.type==='pointerup'?surface(e,selected.asset):null;
+ const s=e?.type==='pointerup'?(d.turnOnly?selected.site:surface(e,selected.asset)):null;
  blocked=false;
  if(!s){
   const id=selected.id;endSimulation();restore(JSON.parse(d.before));selected=layout.figures.find(f=>f.id===id);sync();return
@@ -348,7 +348,8 @@ function resolveCrowding(){
  if(ready.some(o=>!roomFor(o,true)))simulate(null)
 }
 hint.textContent='Preparing the table…';
-R.init().then(()=>{
+Promise.all([R.init(),Promise.resolve().then(loadType)]).then(()=>{
+ setupStands();
  try{
   const previous=JSON.parse(localStorage.getItem(key));
   restore(previous)

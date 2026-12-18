@@ -267,7 +267,7 @@ function adopt(plan){
  serial+=plan.pieces.length+plan.links.length;
  layout=plan
 }
-function generate(){adopt(layouts.initial());layout.figures=formation(serial);serial+=layout.figures.length}
+function generate(){adopt(layouts.initial());layout.figures=bothForces(serial);serial+=layout.figures.length}
 function anchor(o,point){
  const p=new V(point.x-o.x,0,point.z-o.z).applyAxisAngle(new V(0,1,0),-o.a);
  const t=1/Math.max(.0001,Math.abs(p.x)/3,Math.abs(p.z)/2.5);
@@ -386,7 +386,7 @@ function renewBridges(){
   m.position.copy(a).lerp(b,.5);m.userData.original=length+.16;m.userData.entry=l;scene.add(m);spans.set(l.id,m)
  }
 }
-function redraw(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;lights.draw(camera,aoMat)})}
+function redraw(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;lights.draw(camera,aoMat);drawSheet()})}
 lights.bind(redraw);
 // The base and its upper storeys share geometry. Only the rods, cloth
 // and contact decals belong to individual instances.
@@ -458,7 +458,7 @@ function restore(data,check=false){
  }
  validateFigures(data,ids);validateDice(data);if(check)return;
  serial=Math.max(0,...ids)+1;layout=data
- if(layout.dice.length)handful=layout.dice.length
+
 }
 let theta=.43,tilt=.714,zoom=1,focus=new V(0,1.45,0);
 // Reserve extra room for the near edge of the mat with wide lenses.
@@ -539,7 +539,7 @@ const cue=new T.Group(),pointerDot=new T.Mesh(new T.SphereGeometry(.142,16,12),n
 pointerDot.renderOrder=measureLine.renderOrder=5;scene.add(cue,pointerDot,measureLine);
 const side=document.querySelector('aside'),hint=$('note');
 function sync(){
- syncDice();syncPawns();$('focus').hidden=selected?.kind!=='mini';$('stand').hidden=!tipped(selected);
+ syncDice();syncPawns();refreshStands();$('focus').hidden=selected?.kind!=='mini';$('stand').hidden=!tipped(selected);
  cue.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}});cue.clear();side.hidden=!selected;
  if(selected){
   const o=selected,t=types[o.kind],mini=o.kind==='mini',bridge=!t&&!mini;
@@ -569,11 +569,21 @@ function sync(){
  }
  $('undo').disabled=!history.length;
  hint.classList.toggle('active',!!deploying||!!incoming||blocked);
- hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Drag to bump   ·   Shift to lift high   ·   Alt for mat   ·   Q / E rotate   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Drag to move   ·   Q / E rotate   ·   D duplicate   ·   Delete remove':'Drag scenery   ·   Right drag to orbit   ·   Middle drag to pan   ·   Wheel to zoom';
+ hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Drag to move   ·   Q / E rotate   ·   C duplicate   ·   Delete remove':'Drag scenery   ·   Right drag to orbit   ·   WASD / middle drag to pan   ·   Wheel to zoom';
  redraw()
 }
 const ghostMat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false});
+function terrainDrawer(open){
+ $('shelf').hidden=!open;
+ $('terrainTab').setAttribute('aria-expanded',String(open))
+}
+$('terrainTab').onclick=()=>terrainDrawer($('shelf').hidden);
+document.addEventListener('pointerdown',e=>{
+ if(!$('shelf').hidden&&!e.target.closest('#terrainTab,#shelf'))terrainDrawer(false)
+});
 function setTool(k=''){
+ terrainDrawer(false);
+ endLookup();
  ++loading;incoming=null;deploying=null;blocked=false;hideCase();
  tool=k;selected=null;start=null;pointerDot.visible=measureLine.visible=false;$('dist').hidden=true;
  if(ghost)scene.remove(ghost);ghost=null;
@@ -614,7 +624,7 @@ function updatePreview(e){
    $('dist').style.left=e.clientX+'px';$('dist').style.top=e.clientY+'px'
   }
  }
- canvas.style.cursor=tool==='dice'||hit?.object.userData.die!==undefined?'grab':tool?'crosshair':o?'grab':'default';
+ canvas.style.cursor=tool==='dice'||hit?.object.userData.die!==undefined?'grab':tool?'crosshair':o||sheetHit()?'grab':'default';
  if(ghost||tool==='measure'||tool==='bridge')redraw()
 }
 const clamp=x=>Math.min(17.95,Math.max(-17.95,x));
@@ -626,6 +636,7 @@ canvas.onpointerdown=e=>{
  const base={x:e.clientX,y:e.clientY,theta,tilt,focus:focus.clone(),f};
  if(e.button!==0||previousView){
   drag={...base,action:e.button!==1?'orbit':'pan'};
+  if(e.button===2&&!previousView&&!tool&&!deploying&&!incoming&&!hit)drag.paper=sheetHit();
   if(drag.action==='pan'&&camera===perspective){
    // Near the horizon the ground plane may be miles from the cursor.
    drag.screen=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()),focus);
@@ -663,6 +674,15 @@ canvas.onpointermove=e=>{
   updatePreview(e);return
  }
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(drag.action==='tray'){
+  if(Math.hypot(dx,dy)>4)startTrayThrow(e);
+  return
+ }
+ if(drag.action==='sheet'){moveSheet(e);return}
+ if(drag.paper){
+  if(Math.hypot(dx,dy)<5)return;
+  drag.paper=null
+ }
  if(drag.action==='throw'){swingDice(e);return}
  if(drag.action==='orbit'){
   theta=drag.theta-dx*.007;tilt=Math.min(pi/2-.001,Math.max(.16,drag.tilt+dy*.006));frame()
@@ -670,7 +690,8 @@ canvas.onpointermove=e=>{
   let q=ray(e);if(drag.screen)q=rc.ray.intersectPlane(drag.screen,new V());
   if(q){focus.add(drag.f.clone().sub(q));focus.y=T.MathUtils.clamp(focus.y,0,16);frame()}
  }else if(drag.action==='carry'&&selected){
-  if(!drag.moved&&Math.hypot(dx,dy)<3)return;
+  if((!drag.moved||drag.turnOnly)&&Math.hypot(dx,dy)<3)return;
+  drag.turnOnly=false;
   const s=surface(e,selected.asset);if(!drag.moved)grab(e);
   canvas.style.cursor=s?'grabbing':'not-allowed';
   if(s)sweep(s,e);
@@ -683,6 +704,9 @@ canvas.onpointermove=e=>{
 };
 function finishDrag(e){
  const d=drag;drag=null;
+ if(d?.action==='tray'){canvas.style.cursor='grab';sync();return}
+ if(d?.action==='sheet'){dropSheet(d,e);return}
+ if(d?.paper&&e?.type==='pointerup'&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5){openBook(d.paper.team);return}
  if(d?.action==='orbit'&&lights.lens?.active&&e?.type==='pointerup'&&e.button===0&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<4){
   chooseFocus(e,false);return
  }
@@ -702,7 +726,14 @@ function spin(v){
 }
 canvas.onwheel=e=>{
  e.preventDefault();
- if(drag?.action==='carry'||drag?.action==='throw')return;
+ if(drag?.action==='throw'||drag?.action==='tray'){wheelDice(e);return}
+ if(drag?.action==='sheet')return;
+ if(drag?.action==='carry'){
+  if(!e.deltaY)return;
+  if(!drag.moved){grab(e);drag.turnOnly=true}
+  selected.a-=Math.sign(e.deltaY)*(e.shiftKey?1:5)*pi/180;
+  sweep(selected.site,e);return
+ }
  if(e.shiftKey&&(ghost||deploying||selected?.kind)){spin(-Math.sign(e.deltaY)*pi/180);return}
  const floor=ray(e),hit=pick(),next=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0013),.36,14);
  // Scale the camera offset about the object under the pointer. This also
@@ -769,7 +800,7 @@ $('copy').onclick=()=>{
  recollect();storeMap()
 };
 $('top').onclick=()=>{
- const flat=tilt>1.56;theta=flat?.43:0;tilt=flat?.714:pi/2-.001;focus.set(0,flat?1.45:0,0);zoom=1;
+ const flat=tilt>1.56;theta=flat?.43:0;tilt=flat?.714:pi/2-.001;focus.set(0,flat?1.45:0,0);zoom=flat?1:.69;
  $('top').textContent=flat?'Overhead':'Angled view';frame()
 };
 for(let k of ['measure','bridge'])$(k).onclick=()=>setTool(tool===k?'':k);
@@ -778,7 +809,7 @@ const layouts=planner(types,anchor,plan=>{
  for(const o of team)relocate(o,ground(pose(o.site).p));
  adopt(plan);
  if(team.length)layout.figures=team;
- else{layout.figures=formation(serial);serial+=layout.figures.length}
+ else{layout.figures=bothForces(serial);serial+=layout.figures.length}
  setTool();recollect();storeMap();resumeCase()
 },()=>layout,seed=>{
  if(!layout||drag||seed===(layout.detailSeed??4197))return;
@@ -844,6 +875,7 @@ $('snap').onclick=()=>{
  })
 };
 function showcase(keep=false){
+ terrainDrawer(false);
  if(drag)return;
  $('layoutPanel').hidden=$('lightPanel').hidden=true;
  $('densityToggle').setAttribute('aria-expanded','false');$('lightToggle').setAttribute('aria-expanded','false');
@@ -875,7 +907,7 @@ $('watch').onclick=async()=>{
   const pieces=[piece(1,'deck',-8.3,6.8,-.04),piece(2,'deck',8.65,6.8,.24),piece(3,'deck',-8.3,-10.25,-.07),
    piece(4,'arch',-.47,-1.5,.015),piece(5,'tank',10.8,-9.1,.09),piece(6,'wall',-12.7,.55,-.035),piece(7,'wall',4.1,-10.1,.21)];
   const links=[{id:8,p:{id:1,x:0,z:-2.5},q:{id:3,x:0,z:2.5}}];
-  const figures=formation(9,0,11.4);
+  const figures=bothForces(9,11.4);
   remember();restore({pieces,links,figures,dice:[]});setTool();recollect();storeMap();
   showcase()
  }catch(err){console.error(err);hint.textContent='Could not open Furnace Watch.'}
@@ -884,8 +916,9 @@ $('watch').onclick=async()=>{
 window.onkeydown=e=>{
  if(e.target.matches?.('#layoutSeed,#detailSeed'))return;
  if(e.key==='Alt'&&(deploying||drag?.action==='carry'))e.preventDefault();
- if(drag){if(e.key==='Escape'&&(drag.action==='carry'||drag.action==='throw'))finishDrag();return}
+ if(drag){if(e.key==='Escape'&&['carry','throw','tray'].includes(drag.action))finishDrag();return}
  let k=e.key.toLowerCase();
+ if(k==='escape'&&!$('shelf').hidden){terrainDrawer(false);$('terrainTab').focus();return}
  if(k==='m'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){togglePhoto();return}
  if(k==='v'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){showcase();return}
  if(previousView){if(k==='escape')showcase();return}
@@ -894,12 +927,12 @@ window.onkeydown=e=>{
  if((k==='p'||e.code==='Numpad5')&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   e.preventDefault();if(!e.repeat)setProjection(camera===ortho?perspective:ortho);return
  }
- if(k==='f'&&!e.ctrlKey)focusPawn();
+ if(k==='f'&&!e.ctrlKey)focusLocated();
  if(k==='s'&&e.ctrlKey){e.preventDefault();$('save').click()}
  if(k==='escape')setTool();
  if(k==='q'||k==='e')spin((k==='q'?1:-1)*pi/36);
  if(k==='r')standUp();
- if(k==='d')$('copy').click();
+ if(k==='c'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat)$('copy').click();
  if(k==='delete'||k==='backspace')$('remove').click();
  if(k==='z'&&e.ctrlKey){e.preventDefault();$('undo').click()}
 };

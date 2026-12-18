@@ -39,19 +39,32 @@ function formation(first,cx=0,cz=14.15){
   ['Lookout',.84,-.85,.26],['Grenadier',2.52,-.72,-.15]
  ].map(([name,x,z,a],i)=>({id:first+i,kind:'mini',site:{type:'mat',x:cx+x,z:cz+z},a,asset:squadIds.get(name)}))
 }
-$('regroup').onclick=async()=>{
+function crewFormation(first,cx=0,cz=-14.15){
+ return [
+  ['Foreman',0,-.77,-.08],['Kiln',2.04,-.82,-.24],['Hook Runner',-2,-.79,.19],
+  ['Stack Jumper I',-.98,.94,.23],['Stack Jumper II',1.02,.96,-.28]
+ ].map(([name,x,z,a],i)=>({id:first+i,kind:'mini',site:{type:'mat',x:cx+x,z:cz+z},a:pi+a,asset:squadIds.get(name)}))
+}
+function bothForces(first,front=14.15){
+ const guard=formation(first,0,front);
+ return guard.concat(crewFormation(first+guard.length))
+}
+$('regroup').onclick=()=>regroup(false);
+$('regroupCrew').onclick=()=>regroup(true);
+async function regroup(crew){
  if(drag)return;
  setTool();const token=loading;
- hint.textContent='Gathering the Tithe Guard…';
+ const assemble=crew?crewFormation:formation;
+ hint.textContent=crew?'Gathering the Cinderjaw Crew…':'Gathering the Tithe Guard…';
  try{
-  await loadPatrol();if(token!==loading||drag)return;
-  const wanted=new Set(specialists.keys());
+  const wanted=new Set(assemble(0).map(o=>o.asset));
+  await Promise.all([...wanted].map(specialist));if(token!==loading||drag)return;
   const others=layout.figures.filter(o=>!wanted.delete(o.asset));
-  if(others.length+specialists.size>350){hint.textContent='No room for more figures.';return}
+  if(others.length+assemble(0).length>350){hint.textContent='No room for more figures.';return}
   let group;
   for(const cz of [14.15,11,8,5,2,-1,-4,-7,-10,-13,-15]){
    for(const cx of [0,-4,4,-8,8,-12,12]){
-    const row=formation(serial,cx,cz);
+    const row=assemble(serial,cx,crew?-cz:cz);
     if(row.every(o=>roomFor(o,false,others)&&!layout.dice.some(d=>Math.hypot(o.site.x-d.p[0],o.site.z-d.p[2])<1.2))){
      group=row;break
     }
@@ -70,7 +83,7 @@ async function prepare(blob,label,id){
  const buf=await blob.arrayBuffer(),header=new DataView(buf),n=header.getUint32(12,true),offset=28+n;
  if(header.getUint32(0,true)!==0x46546c67||header.getUint32(4,true)!==2||n>500000)throw Error('Invalid GLB');
  const d=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,20,n))),modelName=d.nodes[0].name;
- if(!['Warden','Vesper','Toll','Cinder','Marshal','Gunner','Lock Sergeant','Lock Rifleman','Lock Rifleman Aiming','Lock Rifleman Kneeling','Lock Lookout','Lock Grenadier','Lock Drum Gunner'].includes(modelName)||d.meshes.length!==1)throw Error('Not a Foundry miniature');
+ if(!['Warden','Vesper','Toll','Cinder','Marshal','Gunner','Lock Sergeant','Lock Rifleman','Lock Rifleman Aiming','Lock Rifleman Kneeling','Lock Lookout','Lock Grenadier','Lock Drum Gunner','Cinderjaw Foreman','Cinderjaw Kiln','Cinderjaw Hookrunner','Cinderjaw JumperI','Cinderjaw JumperII'].includes(modelName)||d.meshes.length!==1)throw Error('Not a Foundry miniature');
  function bytes(i){
   const v=d.bufferViews[i],start=offset+(v.byteOffset??0);
   if(!Number.isSafeInteger(start)||start<offset||!Number.isSafeInteger(v.byteLength)||v.byteLength<1||start+v.byteLength>buf.byteLength)throw Error();
@@ -93,7 +106,7 @@ async function prepare(blob,label,id){
  async function texture(i){
   const img=d.images[i];if(!img)return null;
   const [start,length]=bytes(img.bufferView);
-  const size=modelName.startsWith('Lock ')?[1024,modelName==='Lock Sergeant'?4096:2048,modelName==='Lock Sergeant'?2048:1024][i]:['Marshal','Gunner'].includes(modelName)?256:2048;
+  const size=/^(Lock|Cinderjaw) /.test(modelName)?[1024,modelName==='Lock Sergeant'?4096:2048,modelName==='Lock Sergeant'?2048:1024][i]:['Marshal','Gunner'].includes(modelName)?256:2048;
   const bitmap=await createImageBitmap(blob.slice(start,start+length,img.mimeType==='image/jpeg'?'image/jpeg':'image/png'),{resizeWidth:size,resizeHeight:size,resizeQuality:'high',colorSpaceConversion:'none',premultiplyAlpha:'none'});
   const t=new T.Texture(bitmap);t.flipY=false;t.anisotropy=4;
   if(i===1)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t
@@ -296,7 +309,7 @@ $('minis').onclick=async()=>{
  const roster=$('roster');roster.replaceChildren();$('caseMsg').textContent='Opening…';
  let list=[];
  try{list=(await caseList()).filter(l=>!specialists.has(l.id));$('caseMsg').textContent=''}
- catch{$('caseMsg').textContent='You can still place the Tithe Guard or import a saved model here.'}
+ catch{$('caseMsg').textContent='You can still place either squad or import a saved model here.'}
  for(const a of assets.values())if(!specialists.has(a.id)&&!list.some(l=>l.id===a.id))list.push(a);
  if(list.length)$('caseMsg').textContent='Choose a model, then click the board.';
  for(const a of list.sort((a,b)=>b.date-a.date)){
@@ -338,6 +351,11 @@ const unique=data=>[...new Set(data.figures.map(o=>o.asset))];
 // Migrate only retired stock IDs in browser layouts. Portable saves and
 // individually painted GLBs still supply their own geometry and textures.
 const factoryUpdates=new Map([
+ ['9bee315a38a4dae0b5309550e249e8adaefdc287cdabd4917aefeba8bf9b782f','Foreman'],
+ ['d99e807cf08cb846cedbea5e9859a14ff6125ac7374290fdc29c60309cfd27b5','Hook Runner'],
+ ['1d0bea3f208fbfd2b085ad562a00f690f38c95d9c31ac968d0cb2c98da1b8f3d','Kiln'],
+ ['913249af15124914212c0de68f82dc76245373da364d3794e9150bf6d7d0d79a','Stack Jumper I'],
+ ['66d87d4935fc7b5ec2ac9d332a3d074748152b3353207b1f66df09656c39151e','Stack Jumper II'],
  ['985b20e25f70797924dc9523dded10beedb46cd1cf1e439037ee9604280eb8e7','Rifleman'],
  ['ae04bc122d61b133e4d0caf3fbd691d57e06a6bfa6c48baed2e4c988683055f2','Rifleman'],
  ['de1e563031b6d0a1d98c23e491950c7a268c59574a2726cd32b30ee8a984114c','Sergeant'],
@@ -348,6 +366,7 @@ const factoryUpdates=new Map([
 async function resumeCase(){
  const table=layout;
  for(const o of table.figures)if(factoryUpdates.has(o.asset))o.asset=squadIds.get(factoryUpdates.get(o.asset));
+ fillStands();
  const ids=unique(table);
  if(!ids.length)return;
  let count=0;
@@ -361,7 +380,7 @@ async function resumeCase(){
  }));
  if(layout!==table)return;
  resolveCrowding();sync();
- if(results.some(r=>r.status==='rejected'))hint.textContent='Some models could not load. Try Miniatures → Regroup squad or open your saved table.'
+ if(results.some(r=>r.status==='rejected'))hint.textContent='Some models could not load. Try Miniatures → Regroup Guard or Regroup Crew or open your saved table.'
 }
 // Array of original GLBs after one small JSON header. Duplicates share one payload.
 const magic=0x31544246;
@@ -405,7 +424,7 @@ async function openFile(file,e){
    if(data.figures.length)throw Error()
   }
   if(token!==loading)return;
-  remember();restore(data);setTool();recollect();storeMap()
+  remember();restore(data);setTool();recollect();storeMap();fillStands()
  }catch{hint.textContent='Could not open that file. Choose a saved Foundry table or painted GLB.'}
 }
 

@@ -1,0 +1,24 @@
+#books{display:flex;gap:5px;position:absolute;left:17px;z-index:3;top:76px}
+#books button{color:#ffe2a1;background:#247aa2;border-radius:4px;padding:9px 11px 11px;border:1px solid #cca06497;box-shadow:inset 0 0 0 3px #0003,0 3px 8px #0006}
+#books button:last-child{color:#ffbe43;background:#892f20}
+#books svg{display:block;width:25px;height:25px}
+#books button:hover,#books button[aria-expanded=true]{border-color:#ffdb91;box-shadow:inset 0 0 0 3px #ffdf8b35,0 4px 10px #0008}
+#folio:not([hidden]){display:grid;place-items:center;position:fixed;inset:0;z-index:12;background:#090d10a8;backdrop-filter:blur(3px)}
+#folio .sheetRead{width:min(96vw,calc((100dvh - 80px)*1.4142857),1420px)}
+#folio nav{display:flex;justify-content:flex-end;gap:7px;margin:0 0 9px}
+#folio nav button{background:#182127;color:#f7f2dd;border-color:#ffffff60;font-weight:600}
+#folio nav button:hover{border-color:#edb663;color:#edb663}
+#folio nav button:first-child{margin-right:auto}
+#folio nav button:last-child{font:20px/16px Arial}
+#folio article{position:relative;box-shadow:0 18px 62px #0009,0 0 0 4px #e2e8e755;border-radius:4px}
+#folio article canvas{display:block;width:100%;height:auto;position:static;border-radius:4px}
+#folio article button{display:block;position:absolute;background:transparent;box-shadow:none;border:none;cursor:pointer;min-width:0;padding:0}
+#folio article button:hover,#folio article button:focus-visible{background:#2794bb25;outline:2px solid #2781a7a6}
+.viewing #books,.viewing #folio,body:has(#casePanel:not([hidden])) #books,body:has(#dicePanel:not([hidden])) #books{display:none}
+@media(max-width:735px){#books{top:108px;left:7px}}
+
+#reading:not([hidden]){position:fixed;inset:0;z-index:13;touch-action:none;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px}
+#reading>div{display:flex;gap:5px;padding:4px;border:1px solid #b498645e;background:#151819ed;border-radius:7px;box-shadow:0 4px 15px #0005}
+#reading button{background:transparent;border:none;font-size:13px;color:#f4dfb6;padding:7px 11px}
+#reading button:hover{background:#ffffff15}
+body:has(#reading:not([hidden])) :is(#note,#terrainTab,#shelf,#books,aside,#dicePanel){display:none}
