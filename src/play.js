@@ -216,9 +216,11 @@ function playShortcut(e,k){
   if(e.shiftKey)saveView(index);else recallView(index);
   return true
  }
+ if(k==='escape'&&sighting){closeSight();return true}
+ if(k==='tab'&&sighting?.dest){e.preventDefault();swapSight();return true}
  if(k==='l'&&!e.repeat){lockTerrain();return true}
  if(selected?.kind!=='mini')return false;
- if(k==='h'){if(!e.repeat)openSight();return true}
+ if(k==='h'){if(!e.repeat){if(sighting?.pinned)closeSight();else openSight()}return true}
  if(k==='x'&&!e.repeat){$('activation').click();return true}
  if(k==='+'||k==='='||k==='-'){wound(k==='-'?-1:1);return true}
  return false
@@ -227,27 +229,49 @@ function playShortcut(e,k){
 import {sightPreview} from './sight.js';
 let sighting=null,inspectShot;
 const sightBeam=new T.Line(new T.BufferGeometry().setFromPoints([new V(),new V()]),
- new T.LineBasicMaterial({transparent:true,opacity:.88,depthWrite:false}));
+ new T.LineBasicMaterial({transparent:true,opacity:.94,depthFunc:T.LessEqualDepth,depthWrite:false}));
 const hiddenBeam=new T.Line(sightBeam.geometry,new T.LineDashedMaterial({
- transparent:true,opacity:.42,depthTest:false,depthWrite:false,dashSize:.11,gapSize:.12
+ transparent:true,opacity:.68,depthTest:true,depthFunc:T.GreaterDepth,depthWrite:false,dashSize:.10,gapSize:.10
 }));
 sightBeam.add(hiddenBeam);sightBeam.visible=false;scene.add(sightBeam);
+function syncScopeUi(){
+ const scope=$('scope'),pinned=!!sighting?.pinned,hasDest=!!sighting?.dest;
+ scope.classList.toggle('pinned',pinned);
+ $('sightSwap').hidden=!hasDest;
+ $('sightClose').hidden=!pinned;
+ const hint=$('sightHint');
+ if(!hasDest){hint.hidden=true;return}
+ hint.hidden=false;
+ hint.innerHTML=pinned?'<span class=scopePin>Pinned</span><span class=scopeKeys><span><kbd>Tab</kbd>Swap</span><span><kbd>Esc</kbd>Close</span></span>':'<span class=scopeKeys><span><kbd>Click</kbd>Pin view</span><span><kbd>Tab</kbd>Swap</span></span><span>Orbit after pin</span>';
+}
 function closeSight(){
  if(!sighting)return;
  sightBeam.visible=false;
- sighting=null;$('scope').hidden=true;canvas.style.cursor='';
+ sighting=null;$('scope').hidden=true;$('scope').classList.remove('pinned');canvas.style.cursor='';
  redraw()
+}
+function pinSight(){
+ if(!sighting?.dest)return;
+ sighting.pinned=true;
+ canvas.style.cursor='';
+ syncScopeUi()
+}
+function swapSight(){
+ if(!sighting?.dest)return;
+ const {source,dest,pinned}=sighting;
+ sighting={source:dest,dest:null,pinned,ready:false};
+ renderSight(dest,source);
+ syncScopeUi();redraw()
 }
 function openSight(){
  if(sighting||tipped(selected))return;
- sighting={source:selected};
+ sighting={source:selected,pinned:false};
  canvas.style.cursor='crosshair';
  $('scope').hidden=false;
+ syncScopeUi();
  aimSight(hoverPoint)
 }
-function aimSight(e){
- const {source}=sighting;
- $('scope').style.left=e&&e.clientX<Math.min(445,innerWidth*.42)?'45vw':'18px';
+function sightParticipants(source){
  const unit=rosterByAsset.get(source.asset)?.unit;
  const ignored=[],others=[];
  for(const obj of pawns.values()){
@@ -255,32 +279,64 @@ function aimSight(e){
   if(f===source||unit&&unit===rosterByAsset.get(f.asset)?.unit)ignored.push(obj.g);
   else others.push(obj)
  }
- if(e)ray(e);
- const dest=e&&rc.intersectObjects(others.map(o=>o.proxy),false)[0]?.object.userData.entry;
- if(sighting.dest===dest&&sighting.ready)return;
+ return {ignored,others}
+}
+function renderSight(source,dest){
  sighting.dest=dest;sighting.ready=true;
  sightBeam.visible=false;redraw();
- const photo=$('sightPhoto'),result=$('sightResult');
- photo.hidden=!dest;
- $('sightTitle').textContent=assets.get(source.asset).name+'  /  '+(dest?assets.get(dest.asset).name:'Line of sight');
- result.style.color='#edbd76';
- result.textContent='Hover over a figure';
- if(!dest)return;
+ const photo=$('sightPhoto'),frame=$('sightFrame'),empty=$('sightEmpty'),result=$('sightResult'),badge=$('sightBadge'),distEl=$('sightDist'),bar=$('sightBar');
+ frame.hidden=!dest;empty.hidden=!!dest;
+ const fromName=assets.get(source.asset).name;
+ const title=$('sightTitle');
+ title.textContent='';
+ const srcEl=document.createElement('span');srcEl.textContent=fromName;title.append(srcEl);
+ if(dest){
+  const arrow=document.createElement('span');arrow.className='scopeArrow';arrow.textContent='→';
+  const dstEl=document.createElement('span');dstEl.className='scopeDest';dstEl.textContent=assets.get(dest.asset).name;
+  title.append(arrow,dstEl)
+ }else{
+  const sub=document.createElement('span');sub.className='scopeDest';sub.textContent='Sight';
+  title.append(sub)
+ }
+ if(!dest){
+  distEl.textContent='';
+  syncScopeUi();
+  return
+ }
+ const {ignored,others}=sightParticipants(source);
  const shooter=pawns.get(source.id),target=pawns.get(dest.id);
  // The GLBs have no rig or eye sockets. Estimate eye height per sculpt.
  const height={'Sergeant':.85,'Stack Jumper I':.7,'Stack Jumper II':.7,'Foreman':.78};
  const from=shooter.g.localToWorld(new V(0,shooter.asset.h*(height[shooter.asset.name]??.88),0));
  const to=target.g.localToWorld(new V(0,target.asset.h*.53,0));
+ distEl.textContent=from.distanceTo(to).toFixed(1)+'″';
  const obstacles=[mat,...sceneryTargets(),...others.filter(o=>o!==target).map(o=>o.proxy)];
  inspectShot??=sightPreview(render,lights.drawSight,photo);
  const fraction=inspectShot(from,to,target,obstacles,[...ignored,cue,...[...pawns.values()].flatMap(o=>[o.ring,o.chips].filter(Boolean))]);
- const [label,tint]=fraction===null?['Check view','#edbd76']:fraction===0?['Blocked','#ff937c']:fraction<.5?['Likely cover','#ffc46c']:fraction<.80?['Partial sight','#ffda93']:['Clear','#91dfbc'];
- result.style.color=tint;result.textContent=label;
+ const pct=fraction===null?null:Math.round(fraction*100);
+ const [label,tint]=fraction===null?['Check view','#edbd76']:fraction===0?['Blocked','#ff937c']:fraction<.5?['Cover','#ffc46c']:fraction<.80?['Partial','#ffda93']:['Clear','#91dfbc'];
+ badge.style.color=tint;badge.style.borderColor=tint+'55';
+ result.textContent=pct===null||pct===0||pct===100?label:`${label} · ${pct}%`;
+ bar.style.width=(pct??0)+'%';bar.style.background=tint;
  sightBeam.geometry.setFromPoints([from,to]);sightBeam.geometry.computeBoundingSphere();
  hiddenBeam.computeLineDistances();
- hiddenBeam.material.color.set(tint);sightBeam.material.color.set(tint);
- sightBeam.visible=true
+ sightBeam.material.color.set(tint);
+ hiddenBeam.material.color.set('#6cd8ff');
+ sightBeam.visible=true;
+ syncScopeUi()
 }
-window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='h')closeSight()});
-window.addEventListener('blur',closeSight);
-canvas.addEventListener('pointerleave',closeSight);
+function aimSight(e){
+ if(!sighting||sighting.pinned)return;
+ const {source}=sighting;
+ $('scope').style.left=e&&e.clientX<Math.min(445,innerWidth*.42)?'45vw':'18px';
+ const {others}=sightParticipants(source);
+ if(e)ray(e);
+ const dest=e&&rc.intersectObjects(others.map(o=>o.proxy),false)[0]?.object.userData.entry;
+ if(sighting.dest===dest&&sighting.ready)return;
+ renderSight(source,dest)
+}
+$('sightSwap').onclick=e=>{e.stopPropagation();swapSight()};
+$('sightClose').onclick=e=>{e.stopPropagation();closeSight()};
+window.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='h'&&!sighting?.pinned)closeSight()});
+window.addEventListener('blur',()=>{if(!sighting?.pinned)closeSight()});
+canvas.addEventListener('pointerleave',()=>{if(!sighting?.pinned)closeSight()});

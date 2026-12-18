@@ -17,9 +17,32 @@ canvas{display:block;touch-action:none}#space{flex:1}#table{filter:drop-shadow(0
 #casePanel strong{font-size:17px;font-weight:600}#casePanel p{font-size:13px;color:#c6c5bd;line-height:1.55}#caseClose{float:right;padding:0 7px;background:none;border:0;font-size:18px}
 #minis{display:flex;align-items:center;gap:7px;color:#f9c77c;border-color:#856641}#minis.on{color:#151718;background:#edb663}#minis svg{width:16px;height:18px;fill:currentColor}
 #import,#focus{width:100%}
-#scope{position:absolute;left:18px;top:132px;z-index:5;width:min(420px,40vw);background:#15191bf7;border:1px solid #927342;border-radius:8px;overflow:hidden;box-shadow:0 12px 36px #0007;pointer-events:none}
-#scope div{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;gap:9px;font-size:14px}
-#sightPhoto{width:100%;transform:scaleY(-1);background:#20282d}
+#scope{position:absolute;left:18px;top:132px;z-index:5;width:min(440px,42vw);background:#121517e8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #ffffff1c;border-radius:10px;overflow:hidden;box-shadow:0 22px 54px #000b,inset 0 1px 0 #ffffff0d;pointer-events:none;transition:border-color 140ms ease,box-shadow 140ms ease}
+#scope.pinned{pointer-events:auto;border-color:#edb6638c;box-shadow:0 24px 60px #000c,0 0 0 1px #edb66322}
+#scope .scopeHead{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 8px 12px;gap:10px;background:linear-gradient(#1a1e21d9,#131618d9);border-bottom:1px solid #ffffff10}
+#scope .scopeMeta{display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;white-space:nowrap;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#ece7dc}
+#scope .scopeMeta .scopeArrow{color:#edb663b8;font-weight:400;letter-spacing:0}
+#scope .scopeMeta .scopeDest{color:#cfc9bd;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+#scope .scopeActions{display:flex;align-items:center;gap:2px;flex-shrink:0}
+#scope .scopeActions button{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:#b8b2a5;cursor:pointer;transition:background 120ms ease,color 120ms ease}
+#scope .scopeActions button:hover{background:#ffffff14;color:#ffd891}
+#scope .scopeActions svg{width:14px;height:14px;display:block}
+#scope .scopeFrame{position:relative;background:#1b2227;aspect-ratio:2/1}
+#sightPhoto{width:100%;height:100%;display:block;transform:scaleY(-1);background:#1b2227}
+#scope .scopeVignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 56%,#090c0e88 100%)}
+#scope .scopeReticle{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
+#scope .scopeOverlay{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;padding:22px 11px 9px;pointer-events:none;background:linear-gradient(to top,#0c1012d4 0%,#0c101266 55%,transparent 100%)}
+#sightDist{font:500 12px/1 Consolas,monospace;letter-spacing:.04em;color:#f1ebe0;text-shadow:0 1px 4px #000c}
+#sightBadge{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:#0d1114bf;border:1px solid #ffffff1a;font:600 10.5px/1 Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:#edbd76;backdrop-filter:blur(4px)}
+#sightDot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
+#sightMeter{position:absolute;left:0;right:0;bottom:0;height:2px;background:#ffffff14;pointer-events:none}
+#sightBar{height:100%;width:0%;transition:width 100ms ease}
+#scope .scopeEmpty{padding:26px 14px;text-align:center;font:12px Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:#9d9789}
+#sightHint{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;font-size:11px;color:#9b9588;background:#0e1113e6;border-top:1px solid #ffffff0d}
+#sightHint .scopeKeys{display:flex;align-items:center;gap:10px}
+#sightHint .scopePin{display:inline-flex;align-items:center;gap:5px;color:#edb663;font:500 10.5px/1 Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+#sightHint .scopePin::before{content:'';width:5px;height:5px;border-radius:50%;background:#edb663;box-shadow:0 0 6px #edb663}
+#sightHint kbd{display:inline-block;padding:1.5px 4.5px;margin-right:3px;border-radius:3px;background:#202528;border:1px solid #3c4145;font:10px/1.2 Consolas,monospace;color:#d6d0c4}
 #casePanel{width:min(332px,94vw)}
 #casePanel .included{display:flex;align-items:center;gap:8px;margin:15px 0 10px;padding:10px 12px 10px 0;border-radius:7px;background:radial-gradient(ellipse at 18% 30%,#464640,#25292a 72%);border:1px solid #504d43}
 .officers{display:grid;grid-template-columns:1fr 1fr;gap:8px}.officers button{background:radial-gradient(ellipse at 44% 23%,#464640,#25292a 80%);display:flex;align-items:center;flex-direction:column;gap:6px;padding:7px 3px 10px;color:#ffd082;font-size:13px;border-color:#504d43}.officers button:hover{border-color:#f4bd65;background:#383b39}.officers img{display:block;width:100%;max-width:114px;height:min(110px,14vh);object-fit:contain;pointer-events:none}.included img{width:43%;height:auto;pointer-events:none}
@@ -336,7 +359,29 @@ body.viewing #kitPanel{display:none}
 <button id=evening>Return to 18:00</button><small>Drag to set the time and pause. Press T to show or hide the clock in any view.</small>
 </div></section>
 <div id=note role=status></div><canvas id=dist role=img aria-label="Measured distance" hidden></canvas><div id=viewNotice role=status hidden></div><canvas id=table></canvas>
-<section id=scope hidden><div><strong id=sightTitle></strong><b id=sightResult></b></div><canvas id=sightPhoto width=840 height=420 hidden></canvas></section>
+<section id=scope hidden>
+ <div class=scopeHead>
+  <span class=scopeMeta id=sightTitle></span>
+  <span class=scopeActions>
+   <button id=sightSwap type=button title="Swap POV (Tab)" aria-label="Swap point of view" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 5.5h11M11 3l2.5 2.5L11 8M13.5 10.5h-11M5 8l-2.5 2.5L5 13"/></svg></button>
+   <button id=sightClose type=button title="Close (Esc)" aria-label="Close line of sight" hidden><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </span>
+ </div>
+ <div id=sightEmpty class=scopeEmpty>Hover over a figure</div>
+ <div id=sightFrame class=scopeFrame hidden>
+  <canvas id=sightPhoto width=840 height=420></canvas>
+  <div class=scopeVignette></div>
+  <svg class=scopeReticle viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden=true>
+   <path d="M8 18V8h10M182 8h10v10M8 82v10h10M182 92h10V82" fill="none" stroke="#edb663" stroke-width=".6" opacity=".8"/>
+  </svg>
+  <div class=scopeOverlay>
+   <span id=sightDist></span>
+   <span id=sightBadge><i id=sightDot></i><span id=sightResult></span></span>
+  </div>
+  <div id=sightMeter><div id=sightBar></div></div>
+ </div>
+ <div id=sightHint hidden></div>
+</section>
 <section hidden id=dicePanel aria-label="Dice tray">
 <div class=dRow><strong id=trayName>Dice tray</strong><button id=soundDice aria-pressed=true title="Toggle dice sounds">Sound on</button><button id=closeDice aria-label="Close dice tray">×</button></div>
 <div id=quantity class=dRow><button id=fewer aria-label="One fewer die">−</button><b id=countDice>6 dice</b><button id=more aria-label="One more die">+</button></div>

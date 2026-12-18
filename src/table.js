@@ -559,7 +559,7 @@ function sync(){
  }
  $('undo').disabled=!canUndo();
  hint.classList.toggle('active',!!deploying||!!incoming||blocked);
- hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus   ·   Hold H for sight':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':(layout.terrainLocked?'Terrain locked':'Drag scenery')+'   ·   Right drag to orbit   ·   Middle drag / WASD to pan   ·   Ctrl + left drag to measure   ·   Wheel to zoom';
+ hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus   ·   Hold H for sight (click to pin)':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':(layout.terrainLocked?'Terrain locked':'Drag scenery')+'   ·   Right drag to orbit   ·   Middle drag / WASD to pan   ·   Ctrl + left drag to measure   ·   Wheel to zoom';
  redraw()
 }
 const ghostMat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false});
@@ -628,7 +628,7 @@ canvas.onauxclick=e=>{if(e.button===1)e.preventDefault()};
 window.addEventListener('blur',()=>{if(['ruler','carry','objective'].includes(drag?.action))finishDrag()});
 canvas.onpointerdown=e=>{
  if(boardMotion)return;
- if(sighting){closeSight();return}
+ if(sighting&&!sighting.pinned){if(sighting.dest){pinSight();return}closeSight();return}
  if(drag)return;
  hideCase();canvas.setPointerCapture(e.pointerId);
  const f=ray(e),hit=pick(true),o=hit?.object.userData.entry;
@@ -677,7 +677,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
  hoverPoint=e;
  if(drag?.action==='objective'){kitMove(e);return}
- if(sighting){aimSight(e);return}
+ if(sighting&&!sighting.pinned){aimSight(e);return}
  if(drag?.action==='ruler'){
   if(e.pointerId!==drag.pointer)return;
   if(!(e.buttons&1)){finishDrag();return}

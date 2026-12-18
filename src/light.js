@@ -182,7 +182,7 @@ export function lightTable(renderer,scene,camera,sun,rim,sky){
   lens:fx?.lensModel,
   drawSight(eye){
    const shade=uniforms.uShade.value;
-   uniforms.uShade.value=0;
+   uniforms.uShade.value=Math.min(shade,.32);
    try{renderer.render(scene,eye)}finally{uniforms.uShade.value=shade}
   },
   bind(redraw){
