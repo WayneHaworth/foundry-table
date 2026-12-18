@@ -9,40 +9,89 @@ header,#shelf,#note,aside,#dist{position:absolute;z-index:2}header{top:0;width:1
 #shelf img{display:block;width:100%;height:62px;object-fit:contain;pointer-events:none}
 #note{top:73px;left:50%;transform:translateX(-50%);background:#121415db;color:#d8d6ce;padding:8px 14px;border-radius:5px;white-space:nowrap;text-align:center;pointer-events:none}
 #dist{pointer-events:none;position:fixed;z-index:1}
-aside{top:118px;right:19px;width:211px;background:#191c1ef5;border:1px solid #474844;border-radius:9px;padding:15px;box-shadow:0 12px 28px #0003}
-aside b{font-size:16px;font-weight:600}aside #close{float:right;border:0;padding:2px 7px;font-size:16px}aside p{margin:12px 0 16px}aside label{display:block;margin:8px 0}aside output{float:right;color:#edb663}aside input{width:100%;accent-color:#dbab66;margin:10px 0}aside .row{display:flex;gap:6px}aside .row button{flex:1;font-size:13px}#remove{color:#ffc6b4}
+:root{--glass-bg:rgba(14,18,22,.72);--glass-blur:blur(18px) saturate(125%);--glass-border:1px solid rgba(255,255,255,.11);--glass-divider:rgba(255,255,255,.08);--glass-radius:10px;--glass-shadow:0 16px 40px rgba(0,0,0,.45)}
+aside{top:114px;right:19px;width:214px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:var(--glass-border);border-right:4px solid rgba(255,255,255,.18);border-radius:var(--glass-radius) 0 0 var(--glass-radius);padding:14px 14px 12px;box-shadow:var(--glass-shadow);max-height:calc(100vh - 232px);overflow:auto;scrollbar-width:thin}
+aside[data-team="guard"]{border-right-color:#2f8bb5}
+aside[data-team="crew"]{border-right-color:#c24430}
+aside .asideHead{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;margin-bottom:14px}
+aside .asideIdentity{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;min-width:0}
+aside #unitPortrait{width:128px;height:128px;object-fit:contain;filter:drop-shadow(0 10px 18px rgba(0,0,0,.55));pointer-events:none;flex-shrink:0}
+aside .asideTitle{min-width:0;width:100%}
+aside b#name{display:block;font-size:15px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#f2ede2;line-height:1.15;overflow-wrap:anywhere}
+aside p#dims{margin:4px 0 0;font:10.5px/1.35 Consolas,monospace;letter-spacing:.02em;color:#8d969d;white-space:normal}
+aside #close{position:absolute;top:-4px;right:-4px;display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:#89939b;cursor:pointer;transition:background 120ms ease,color 120ms ease}
+aside #close:hover{background:#ffffff14;color:#f4efe4}
+aside #close svg{width:13px;height:13px;display:block}
+aside kbd{display:inline-block;padding:1.5px 4.5px;border-radius:3px;background:#ffffff0f;border:0;font:9.5px/1.2 Consolas,monospace;color:#b8b2a5}
+aside #stand{width:100%;display:flex;align-items:center;justify-content:space-between;background:#e5b869;color:#111518;border:0;font-weight:700;padding:8px 11px;margin:0 0 12px;font-size:12px;border-radius:8px}
+aside #stand kbd{background:#00000022;color:#111518}
+aside label{display:block;margin:8px 0 6px;font:600 10px/1 Consolas,monospace;letter-spacing:.09em;text-transform:uppercase;color:#99a3ab}
+aside output{float:right;color:#e5b869;font:500 11px/1 Consolas,monospace;letter-spacing:.02em;text-transform:none}
+aside input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:16px;margin:6px 0 2px;background:transparent;cursor:pointer}
+aside input[type=range]::-webkit-slider-runnable-track{height:2px;border-radius:2px;background:#ffffff24}
+aside input[type=range]::-moz-range-track{height:2px;border-radius:2px;background:#ffffff24}
+aside input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:11px;height:11px;margin-top:-4.5px;border-radius:50%;background:#e5b869;border:0;box-shadow:0 0 0 2px #0f1418}
+aside input[type=range]::-moz-range-thumb{width:11px;height:11px;border-radius:50%;background:#e5b869;border:0;box-shadow:0 0 0 2px #0f1418}
+aside .asideActionsBottom{display:flex;gap:6px;margin-top:12px;padding-top:10px;border-top:1px solid var(--glass-divider)}
+aside .asideActionsBottom button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 8px;background:transparent;border:0;color:#b7c0c7;border-radius:7px;font-size:12px;font-weight:500;transition:background 120ms ease,color 120ms ease}
+aside .asideActionsBottom button:hover{background:#ffffff10;color:#f4efe4}
+aside .asideActionsBottom button svg{width:14px;height:14px;display:block}
+aside #remove{color:#c98a7c}
+aside #remove:hover{background:#c2443028;color:#ffc4b5}
+#counters{padding:0 0 2px;margin:0;border:0}
+.woundBarHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.woundBarHead .woundLabel{font:600 10px/1 Consolas,monospace;letter-spacing:.1em;text-transform:uppercase;color:#99a3ab}
+.woundStep{display:flex;align-items:center;gap:6px}
+.woundStep button{display:grid;place-items:center;width:24px;height:24px;padding:0;border-radius:6px;background:#ffffff0d;border:0;color:#e7e5dc;font:500 15px/1 Consolas,monospace;transition:background 120ms ease,color 120ms ease}
+.woundStep button:hover:not(:disabled){background:#ffffff1f;color:#fff}
+.woundStep button:disabled{opacity:.26}
+#wounds{font:700 13px/1 Consolas,monospace;min-width:38px;text-align:center;color:#f4efe4}
+#woundPips{display:flex;gap:3px;height:6px;margin-bottom:14px}
+#woundPips i{flex:1;border-radius:2px;background:#ffffff14;transition:background 140ms ease}
+#woundPips i.hit{background:linear-gradient(90deg,#d96045,#e5b869)}
+#states{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:6px}
+.stateTile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:9px 6px;border-radius:8px;border:0;background:#ffffff0b;color:#a8b2ba;font:600 10px/1 Consolas,monospace;letter-spacing:.07em;text-transform:uppercase;transition:background 120ms ease,color 120ms ease}
+.stateTile:hover{background:#ffffff16;color:#edf0f2}
+.stateTile svg{width:15px;height:15px;display:block}
+#shaken[aria-pressed=true]{background:#e5b8692c;color:#ffd992}
+#fatigued[aria-pressed=true]{background:#6ad4f52c;color:#b8edff}
+#activation{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:9px 10px;border-radius:8px;border:0;background:#ffffff0b;color:#cfd6dc;font:600 10.5px/1 Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;transition:background 120ms ease,color 120ms ease}
+#activation:hover{background:#ffffff16;color:#fff}
+#activation svg{width:14px;height:14px;display:block}
+#activation[aria-pressed=true]{background:#e5b869;color:#14181b}
 canvas{display:block;touch-action:none}#space{flex:1}#table{filter:drop-shadow(0 17px 20px #000a);position:absolute;top:63px;width:100%;height:calc(100% - 177px)}[hidden]{display:none!important}
 @media(max-width:1020px){header strong{display:none}header{padding:0 8px;gap:4px}header button{padding:7px 8px;font-size:13px}.brand{font-size:12px}#note{white-space:normal;width:max-content;max-width:94vw}}@media(max-width:735px){.brand{display:none}header{flex-wrap:wrap;justify-content:center;height:auto;min-height:62px}#space{display:none}#shelf{bottom:3px}aside{width:180px;right:4px}#note{font-size:10px;top:82px}#shelf img{height:50px}}
 #casePanel{position:absolute;z-index:4;top:75px;left:18px;width:min(298px,94vw);max-height:calc(100% - 198px);overflow:auto;background:#191c1efc;border:1px solid #53544f;border-radius:10px;padding:17px;box-shadow:0 16px 30px #0007}
 #casePanel strong{font-size:17px;font-weight:600}#casePanel p{font-size:13px;color:#c6c5bd;line-height:1.55}#caseClose{float:right;padding:0 7px;background:none;border:0;font-size:18px}
 #minis{display:flex;align-items:center;gap:7px;color:#f9c77c;border-color:#856641}#minis.on{color:#151718;background:#edb663}#minis svg{width:16px;height:18px;fill:currentColor}
 #import,#focus{width:100%}
-#scope{position:absolute;left:18px;top:132px;z-index:5;width:min(440px,42vw);background:#121517e8;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #ffffff1c;border-radius:10px;overflow:hidden;box-shadow:0 22px 54px #000b,inset 0 1px 0 #ffffff0d;pointer-events:none;transition:border-color 140ms ease,box-shadow 140ms ease}
-#scope.pinned{pointer-events:auto;border-color:#edb6638c;box-shadow:0 24px 60px #000c,0 0 0 1px #edb66322}
-#scope .scopeHead{display:flex;align-items:center;justify-content:space-between;padding:8px 10px 8px 12px;gap:10px;background:linear-gradient(#1a1e21d9,#131618d9);border-bottom:1px solid #ffffff10}
-#scope .scopeMeta{display:flex;align-items:center;gap:7px;min-width:0;overflow:hidden;white-space:nowrap;font-size:11.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#ece7dc}
-#scope .scopeMeta .scopeArrow{color:#edb663b8;font-weight:400;letter-spacing:0}
-#scope .scopeMeta .scopeDest{color:#cfc9bd;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+#scope{position:absolute;left:18px;top:132px;z-index:5;width:min(380px,38vw);background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:var(--glass-border);border-radius:var(--glass-radius);overflow:hidden;box-shadow:var(--glass-shadow);pointer-events:none}
+#scope.pinned{pointer-events:auto}
+#scope .scopeHead{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px;gap:8px}
+#scope .scopeMeta{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;font:600 11px/1 Consolas,monospace;letter-spacing:.09em;text-transform:uppercase;color:#f0eadf}
+#scope .scopeMeta .scopeArrow{color:#e5b869;font-weight:400;letter-spacing:0}
+#scope .scopeMeta .scopeDest{color:#a8b2ba;font-weight:500;overflow:hidden;text-overflow:ellipsis}
 #scope .scopeActions{display:flex;align-items:center;gap:2px;flex-shrink:0}
-#scope .scopeActions button{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:5px;background:transparent;color:#b8b2a5;cursor:pointer;transition:background 120ms ease,color 120ms ease}
-#scope .scopeActions button:hover{background:#ffffff14;color:#ffd891}
-#scope .scopeActions svg{width:14px;height:14px;display:block}
-#scope .scopeFrame{position:relative;background:#1b2227;aspect-ratio:2/1}
-#sightPhoto{width:100%;height:100%;display:block;transform:scaleY(-1);background:#1b2227}
-#scope .scopeVignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 56%,#090c0e88 100%)}
-#scope .scopeReticle{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.55}
-#scope .scopeOverlay{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:space-between;padding:22px 11px 9px;pointer-events:none;background:linear-gradient(to top,#0c1012d4 0%,#0c101266 55%,transparent 100%)}
-#sightDist{font:500 12px/1 Consolas,monospace;letter-spacing:.04em;color:#f1ebe0;text-shadow:0 1px 4px #000c}
-#sightBadge{display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:999px;background:#0d1114bf;border:1px solid #ffffff1a;font:600 10.5px/1 Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:#edbd76;backdrop-filter:blur(4px)}
-#sightDot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
-#sightMeter{position:absolute;left:0;right:0;bottom:0;height:2px;background:#ffffff14;pointer-events:none}
+#scope .scopeActions button{display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:#99a3ab;cursor:pointer;transition:background 120ms ease,color 120ms ease}
+#scope .scopeActions button:hover{background:#ffffff14;color:#f6e2b8}
+#scope .scopeActions svg{width:13px;height:13px;display:block}
+#scope .scopeFrame{position:relative;margin:0 10px;border-radius:7px;overflow:hidden;border:1px solid #ffffff14;background:#141a1e;aspect-ratio:2/1}
+#scope .scopeLens{position:relative;width:100%;height:100%}
+#sightPhoto{width:100%;height:100%;display:block;object-fit:cover;transform:scaleY(-1);background:#141a1e}
+#scope .scopeVignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#080b0e80 100%)}
+#scope .scopeReticle{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.7}
+#scope .scopeReadout{display:flex;align-items:center;justify-content:space-between;padding:9px 12px 10px;gap:8px}
+#sightDist{font:500 11.5px/1 Consolas,monospace;letter-spacing:.05em;color:#cfd6dc;text-transform:uppercase}
+#sightBadge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:#ffffff0a;border:var(--glass-border);font:600 10px/1 Consolas,monospace;letter-spacing:.07em;text-transform:uppercase;color:#e7e5dc}
+#sightDot{width:5.5px;height:5.5px;border-radius:50%;background:currentColor}
+#sightMeter{height:2px;background:#ffffff12;overflow:hidden}
 #sightBar{height:100%;width:0%;transition:width 100ms ease}
-#scope .scopeEmpty{padding:26px 14px;text-align:center;font:12px Consolas,monospace;letter-spacing:.06em;text-transform:uppercase;color:#9d9789}
-#sightHint{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px;font-size:11px;color:#9b9588;background:#0e1113e6;border-top:1px solid #ffffff0d}
-#sightHint .scopeKeys{display:flex;align-items:center;gap:10px}
-#sightHint .scopePin{display:inline-flex;align-items:center;gap:5px;color:#edb663;font:500 10.5px/1 Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
-#sightHint .scopePin::before{content:'';width:5px;height:5px;border-radius:50%;background:#edb663;box-shadow:0 0 6px #edb663}
-#sightHint kbd{display:inline-block;padding:1.5px 4.5px;margin-right:3px;border-radius:3px;background:#202528;border:1px solid #3c4145;font:10px/1.2 Consolas,monospace;color:#d6d0c4}
+#scope .scopeEmpty{padding:34px 16px;text-align:center;font:11px Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#8e98a0}
+#sightHint{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px 7px;font-size:10px;color:#8c969e;background:#0a0e1170;border-top:1px solid #ffffff0d}
+#sightHint .scopeKeys{display:flex;align-items:center;gap:8px}
+#sightHint .scopePin{display:inline-flex;align-items:center;gap:5px;color:#e5b869;font:600 9.5px/1 Consolas,monospace;letter-spacing:.07em;text-transform:uppercase}
+#sightHint .scopePin::before{content:'';width:5px;height:5px;border-radius:50%;background:#e5b869;box-shadow:0 0 6px #e5b869}
+#sightHint kbd{display:inline-block;padding:1.5px 4px;margin-right:3px;border-radius:3px;background:#ffffff0f;border:1px solid #ffffff1a;font:9.5px/1.2 Consolas,monospace;color:#cfd6dc}
 #casePanel{width:min(332px,94vw)}
 #casePanel .included{display:flex;align-items:center;gap:8px;margin:15px 0 10px;padding:10px 12px 10px 0;border-radius:7px;background:radial-gradient(ellipse at 18% 30%,#464640,#25292a 72%);border:1px solid #504d43}
 .officers{display:grid;grid-template-columns:1fr 1fr;gap:8px}.officers button{background:radial-gradient(ellipse at 44% 23%,#464640,#25292a 80%);display:flex;align-items:center;flex-direction:column;gap:6px;padding:7px 3px 10px;color:#ffd082;font-size:13px;border-color:#504d43}.officers button:hover{border-color:#f4bd65;background:#383b39}.officers img{display:block;width:100%;max-width:114px;height:min(110px,14vh);object-fit:contain;pointer-events:none}.included img{width:43%;height:auto;pointer-events:none}
@@ -228,19 +277,13 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 #terrainTab:disabled svg:last-child{display:none}
 #viewNotice{font:600 14px Consolas,monospace;color:#ffcf81;background:#121516f5;border:1px solid #c89350;border-radius:6px;padding:7px 12px;box-shadow:0 3px 10px #0005}
 #viewNotice{position:absolute;z-index:5;bottom:43px;left:50%;transform:translateX(-50%);pointer-events:none}
-#views,#counters{border-top:1px solid #404445;padding-top:12px;margin-top:11px}
+#views{border-top:1px solid #404445;padding-top:12px;margin-top:11px}
 #views small{color:#c6c1b4;display:block;line-height:1.4}
 #viewSlots{margin:9px 0}
 #viewSlots div{display:flex;gap:6px;margin:5px 0}
 #viewSlots button{font-size:13px;padding:5px 8px;min-height:29px}
 #viewSlots button:first-child{flex:1;text-align:left;white-space:pre}
 #viewSlots button:last-child{width:70px;color:#efbe78}
-#counters{padding-bottom:12px;margin:0 0 12px;border-bottom:1px solid #404445}
-.woundRow{display:flex;align-items:center;font-size:13px;gap:3px}
-.woundRow span:first-child{flex:1}
-#wounds{font:13px Consolas,monospace;white-space:nowrap;text-align:center;min-width:42px;color:#efbf83}
-.woundRow button{font-size:17px;padding:1px;width:25px;min-height:27px}
-#activation{display:block;margin-top:10px;width:100%;font-size:13px;padding:6px 2px}
 #measureTools{display:flex;position:relative}
 #measure{border-radius:5px 0 0 5px}
 #chalkToggle{padding:3px 7px;border-radius:0 5px 5px 0;border-left:none;display:grid;place-items:center}
@@ -255,12 +298,12 @@ body:has(#terrainTab[aria-expanded=true]) #note{bottom:149px}
 #boardSwitch,#kitOpen{white-space:nowrap;background:#191c1ef5;border-radius:6px 6px 0 0;border-bottom:0;color:#f4c882;margin-right:5px;font-size:13px}
 #kitPanel{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);width:290px;z-index:5;padding:12px 16px;background:#191c1efa;border:1px solid #565650;border-radius:9px;box-shadow:0 12px 25px #0006}
 body.viewing #kitPanel{display:none}
-#kitPanel div,#states{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
-#kitPanel button,#states button{padding:6px 10px;font-size:13px}
-#claims button:first-child,#states button{flex:1}
+#kitPanel div{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:7px}
+#kitPanel button{padding:6px 10px;font-size:13px}
+#claims button:first-child{flex:1}
 #addObjective{width:100%;color:#161719;background:#edb663}
 #scoreKit{font-size:13px;padding:8px 0;border-top:1px solid #434444}
-#kitOpen[aria-expanded=true],#states button[aria-pressed=true],#boardSwitch:hover,#kitOpen:hover{background:#443221;border-color:#be8b4e;color:#ffd188}
+#kitOpen[aria-expanded=true],#boardSwitch:hover,#kitOpen:hover{background:#443221;border-color:#be8b4e;color:#ffd188}
 #claims [data-owner="1"]{background:#13577a}#claims [data-owner="2"]{background:#873825}
 </style>
 <header><div class=brand><svg viewBox="0 0 32 32" fill="none" stroke="#edb663" stroke-width="2"><path d="M2 10 16 3 30 10 16 17Z" fill="#edb66333"/><path d="M2 16 16 23 30 16M2 22 16 29 30 22"/></svg>FOUNDRY</div>
@@ -369,17 +412,19 @@ body.viewing #kitPanel{display:none}
  </div>
  <div id=sightEmpty class=scopeEmpty>Hover over a figure</div>
  <div id=sightFrame class=scopeFrame hidden>
-  <canvas id=sightPhoto width=840 height=420></canvas>
-  <div class=scopeVignette></div>
-  <svg class=scopeReticle viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden=true>
-   <path d="M8 18V8h10M182 8h10v10M8 82v10h10M182 92h10V82" fill="none" stroke="#edb663" stroke-width=".6" opacity=".8"/>
-  </svg>
-  <div class=scopeOverlay>
-   <span id=sightDist></span>
-   <span id=sightBadge><i id=sightDot></i><span id=sightResult></span></span>
+  <div class=scopeLens>
+   <canvas id=sightPhoto width=840 height=420></canvas>
+   <div class=scopeVignette></div>
+   <svg class=scopeReticle viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden=true>
+    <path d="M8 20V8h12M180 8h12v12M8 80v12h12M192 80v12h-12" fill="none" stroke="#ffffff" stroke-width=".6" opacity=".42"/>
+   </svg>
   </div>
-  <div id=sightMeter><div id=sightBar></div></div>
  </div>
+ <div id=sightReadout class=scopeReadout hidden>
+  <span id=sightDist></span>
+  <span id=sightBadge><i id=sightDot></i><span id=sightResult></span></span>
+ </div>
+ <div id=sightMeter hidden><div id=sightBar></div></div>
  <div id=sightHint hidden></div>
 </section>
 <section hidden id=dicePanel aria-label="Dice tray">
@@ -397,13 +442,42 @@ body.viewing #kitPanel{display:none}
 <p>Choose a miniature, then click a spot on the board.</p>
 <b class=own>Your miniatures</b>
 <p>In Foundry, click <b>+ Case</b> to send a copy here. You can also press <b>S</b> there to save a model and import it below.</p><button id=import>Import a Foundry model (.glb)…</button><input id=glb hidden type=file accept=".glb"><small id=caseMsg></small><div id=roster></div></section>
-<aside hidden><button id=close aria-label="Deselect">×</button><b id=name></b><p class=dims id=dims></p>
-<button hidden id=stand style="width:100%;background:#edb663;color:#181a1d;margin-bottom:8px">Stand up &nbsp; · &nbsp; R</button><button hidden id=focus>Focus &nbsp; · &nbsp; F</button><section id=counters hidden>
-<div class=woundRow><span>Wounds</span><button id=woundLess aria-label="Remove wound" title="Remove wound (−)">−</button><span id=wounds aria-live=polite></span><button id=woundMore aria-label="Add wound" title="Add wound (+)">+</button></div>
-<div id=states><button id=shaken>Shaken</button><button id=fatigued>Fatigued</button></div>
-<button id=activation aria-pressed=false>Mark activated</button>
-</section><label id=floorControl hidden>Floors <output id=floorCount for=floors></output><input type=range id=floors min=1 max=4 step=1 value=1><span class=floorStops aria-hidden=true><span>1</span><span>2</span><span>3</span><span>4</span></span></label><label id=rotate>Rotation <output id=angle></output><input id=turn type=range min=0 max=360 step=.1></label>
-<div class=row><button id=copy title="Duplicate (C)">Duplicate</button><button id=remove>Remove</button></div></aside>
+<aside hidden>
+ <div class=asideHead>
+  <div class=asideIdentity>
+   <img id=unitPortrait alt="" hidden>
+   <div class=asideTitle>
+    <b id=name></b>
+    <p class=dims id=dims></p>
+   </div>
+  </div>
+  <button id=close type=button aria-label="Deselect"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+ </div>
+ <button hidden id=stand type=button><span>Stand up</span><kbd>R</kbd></button>
+ <section id=counters hidden>
+  <div class=woundBarHead>
+   <span class=woundLabel>Wounds</span>
+   <div class=woundStep>
+    <button id=woundLess type=button aria-label="Remove wound" title="Remove wound (−)">−</button>
+    <span id=wounds aria-live=polite></span>
+    <button id=woundMore type=button aria-label="Add wound" title="Add wound (+)">+</button>
+   </div>
+  </div>
+  <div id=woundPips aria-hidden=true></div>
+  <div id=states>
+   <button id=shaken type=button class=stateTile aria-pressed=false><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 1.8 4 8.8h4L6.8 14.2 12 7.2H8l1.2-5.4Z"/></svg><span>Shaken</span></button>
+   <button id=fatigued type=button class=stateTile aria-pressed=false><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.5h8M4 13.5h8M5 2.5c0 3 3 3.5 3 5.5s-3 2.5-3 5.5M11 2.5c0 3-3 3.5-3 5.5s3 2.5 3 5.5"/></svg><span>Fatigued</span></button>
+  </div>
+  <button id=activation type=button aria-pressed=false><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.5 11.5 12.5 4.8"/></svg><span>Activated</span></button>
+ </section>
+ <label id=floorControl hidden>Floors <output id=floorCount for=floors></output><input type=range id=floors min=1 max=4 step=1 value=1><span class=floorStops aria-hidden=true><span>1</span><span>2</span><span>3</span><span>4</span></span></label>
+ <label id=rotate>Rotation <output id=angle></output><input id=turn type=range min=0 max=360 step=.1></label>
+ <div class=asideActionsBottom>
+  <button hidden id=focus type=button></button>
+  <button id=copy type=button title="Duplicate (C)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M10.5 5V3.5A1.5 1.5 0 0 0 9 2H3.5A1.5 1.5 0 0 0 2 3.5V9a1.5 1.5 0 0 0 1.5 1.5H5"/></svg><span>Duplicate</span></button>
+  <button id=remove type=button title="Remove (Delete)"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4h11M5.5 4V2.5h5V4M4 4l.8 9.5h6.4L12 4"/></svg><span>Remove</span></button>
+ </div>
+</aside>
 <section id=kitPanel hidden>
 <div><b>Field kit</b><button id=kitClose aria-label="Close field kit">×</button></div>
 <div><button id=backRound aria-label="Previous round">−</button><strong id=roundLabel></strong><button id=nextRound aria-label="Next round">+</button></div>

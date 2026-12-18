@@ -529,11 +529,12 @@ pointerDot.renderOrder=5;scene.add(cue,pointerDot);
 const side=document.querySelector('aside'),hint=$('note');
 function sync(){
  closeSight();syncKit();
- syncChalk(layout);lockControls();syncCounters();syncDice();syncPawns();refreshStands();$('focus').hidden=selected?.kind!=='mini';$('stand').hidden=!tipped(selected);
+ syncChalk(layout);lockControls();syncCounters();syncDice();syncPawns();refreshStands();$('focus').hidden=true;$('stand').hidden=!tipped(selected);
  cue.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}});cue.clear();side.hidden=!selected;
  if(selected){
   const o=selected,t=types[o.kind],mini=o.kind==='mini',bridge=!t&&!mini;
-  $('rotate').hidden=$('copy').hidden=bridge;
+  $('rotate').hidden=$('copy').hidden=bridge||mini;
+  $('dims').hidden=mini;
   $('floorControl').hidden=!isDeck(o);
   if(isDeck(o)){
    $('floors').value=floorCount(o);$('floorCount').textContent=floorCount(o);

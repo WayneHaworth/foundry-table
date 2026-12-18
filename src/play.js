@@ -124,21 +124,40 @@ function faceChips(obj){
  rack.position.y=obj.mini.position.y
 }
 function syncCounters(){
+ const asideEl=document.querySelector('aside');
  const o=selected?.kind==='mini'?selected:null;
  $('counters').hidden=!o;
- if(!o)return;
+ const portrait=$('unitPortrait');
+ if(!o){
+  asideEl.removeAttribute('data-team');
+  portrait.hidden=true;
+  return
+ }
  const roster=rosterByAsset.get(o.asset);
+ const assetName=assets.get(o.asset)?.name||'';
+ const teamKey=roster?roster.team.side===0?'guard':'crew':'';
+ if(teamKey)asideEl.dataset.team=teamKey;else asideEl.removeAttribute('data-team');
+ const thumbBtn=$('place'+assetName.replaceAll(' ',''));
+ const thumbImg=thumbBtn?.querySelector('img');
+ if(thumbImg?.src){portrait.src=thumbImg.src;portrait.hidden=false}else portrait.hidden=true;
  for(const state of ['shaken','fatigued'])$(state).setAttribute('aria-pressed',String(!!o[state]));
- const count=o.wounds||0;
+ const count=o.wounds||0,max=roster?.tough??9;
  $('wounds').textContent=count+(roster?' / '+roster.tough:'');
+ const pips=$('woundPips');
+ pips.textContent='';
+ for(let i=0;i<max;i++){
+  const pip=document.createElement('i');
+  if(i<count)pip.className='hit';
+  pips.append(pip)
+ }
  $('woundLess').disabled=count===0;
- $('woundMore').disabled=count>=(roster?.tough??9);
+ $('woundMore').disabled=count>=max;
  $('activation').hidden=!roster;
  if(roster){
   const active=used.has(roster.unit);
   $('activation').setAttribute('aria-pressed',String(active));
-  $('activation').textContent=(active?'✓ Activated':'Mark activated')+'  ·  X';
-  $('activation').title=roster.unit+' · '+(active?'Clear activation':'Activate unit')
+  $('activation').querySelector('span').textContent=active?'Activated':'Mark activated';
+  $('activation').title=roster.unit+' · '+(active?'Clear activation (X)':'Mark activated (X)')
  }
 }
 function wound(delta){
@@ -284,8 +303,8 @@ function sightParticipants(source){
 function renderSight(source,dest){
  sighting.dest=dest;sighting.ready=true;
  sightBeam.visible=false;redraw();
- const photo=$('sightPhoto'),frame=$('sightFrame'),empty=$('sightEmpty'),result=$('sightResult'),badge=$('sightBadge'),distEl=$('sightDist'),bar=$('sightBar');
- frame.hidden=!dest;empty.hidden=!!dest;
+ const photo=$('sightPhoto'),frame=$('sightFrame'),readout=$('sightReadout'),meter=$('sightMeter'),empty=$('sightEmpty'),result=$('sightResult'),badge=$('sightBadge'),distEl=$('sightDist'),bar=$('sightBar');
+ frame.hidden=!dest;readout.hidden=!dest;meter.hidden=!dest;empty.hidden=!!dest;
  const fromName=assets.get(source.asset).name;
  const title=$('sightTitle');
  title.textContent='';
@@ -315,7 +334,7 @@ function renderSight(source,dest){
  const fraction=inspectShot(from,to,target,obstacles,[...ignored,cue,...[...pawns.values()].flatMap(o=>[o.ring,o.chips].filter(Boolean))]);
  const pct=fraction===null?null:Math.round(fraction*100);
  const [label,tint]=fraction===null?['Check view','#edbd76']:fraction===0?['Blocked','#ff937c']:fraction<.5?['Cover','#ffc46c']:fraction<.80?['Partial','#ffda93']:['Clear','#91dfbc'];
- badge.style.color=tint;badge.style.borderColor=tint+'55';
+ badge.style.color=tint;
  result.textContent=pct===null||pct===0||pct===100?label:`${label} · ${pct}%`;
  bar.style.width=(pct??0)+'%';bar.style.background=tint;
  sightBeam.geometry.setFromPoints([from,to]);sightBeam.geometry.computeBoundingSphere();
