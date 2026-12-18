@@ -17,7 +17,7 @@ function tipped(o){
 // and helmet in the silhouette without running triangle mesh contacts.
 function shapes(a){
  if(a.physics)return a.physics;
- const h=a.h,r=a.r,base=Math.min(.15,h*.12),parts=[];
+ const h=a.h,r=a.r,base=a.baseHeight??Math.min(.15,h*.12),parts=[];
  const add=(shape,y,mass)=>parts.push({shape,off:new V(0,y,0),mass});
  const rim=[];
  for(let i=0;i<24;i++){
@@ -27,7 +27,9 @@ function shapes(a){
  add(new R.ConvexPolyhedron(new Float32Array(rim)),0,.26);
  const pos=a.geom.attributes.position.array;
  const slots=Array.from({length:3},()=>Array.from({length:16},(_,i)=>({x:Math.sin(i*pi/8),z:Math.cos(i*pi/8),points:[null,null,null],max:[-Infinity,-Infinity,-Infinity]})));
- for(let i=0;i<pos.length;i+=3){
+ // The separate rim collider already accounts for the stock plinth.
+ const end=(a.sculptVertices??a.geom.attributes.position.count)*3;
+ for(let i=0;i<end;i+=3){
   const x=pos[i]*inch,y=pos[i+1]*inch,z=pos[i+2]*inch;
   if(y<base-.002)continue;
   const layer=slots[y<h*.46?0:y<h*.81?1:2];

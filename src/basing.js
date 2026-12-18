@@ -8,6 +8,29 @@ const scatter=new T.MeshStandardMaterial({vertexColors:true,roughness:.86,flatSh
 rim.userData.miniature=scatter.userData.miniature=true;
 const chip=new T.IcosahedronGeometry(1,0),strip=new T.BoxGeometry().toNonIndexed();
 
+// The GLB is in metres. Extend only the straight, tapered wall between
+// the bevels. Move the sculpt and scenic insert together, without scaling.
+function raiseRim(asset,start){
+ const {geom}=asset,{position,normal}=geom.attributes;
+ const height=.0035, lift=height-position.getY(start+8*segments);
+ const wallBottom=start+2*segments,wallTop=wallBottom+segments;
+ const wallHeight=position.getY(wallTop)-position.getY(wallBottom);
+ const slope=wallHeight/(wallHeight+lift);
+ for(let i=0;i<start;i++)position.setY(i,position.getY(i)+lift);
+ for(let i=wallTop;i<position.count;i++)position.setY(i,position.getY(i)+lift);
+ const n=new T.Vector3();
+ for(let i=wallBottom;i<wallTop+segments;i++){
+  n.fromBufferAttribute(normal,i);
+  n.y*=slope;n.normalize();
+  normal.setXYZ(i,n.x,n.y,n.z)
+ }
+ asset.debris.position.y=lift;
+ geom.computeBoundingBox();
+ asset.h=geom.boundingBox.max.y/.0254;
+ asset.baseHeight=height/.0254;
+ asset.sculptVertices=start
+}
+
 export function dressBase(asset,role){
  const {geom,id}=asset,{position:p,uv}=geom.attributes;
  const start=p.count-18*segments, offset=geom.index.count-9*side-2*cap;
@@ -152,5 +175,6 @@ export function dressBase(asset,role){
  geom.addGroup(0,offset,0);
  geom.addGroup(offset,8*side+cap,1);
  geom.addGroup(top+cap,side+cap,2);
- asset.mat=[asset.mat,rim,ash]
+ asset.mat=[asset.mat,rim,ash];
+ raiseRim(asset,start)
 }
