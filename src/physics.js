@@ -132,13 +132,8 @@ function roomFor(o,ignoreTerrain=false,figures=layout.figures){
 // A mouse-driven body has effectively infinite mass. Bound the energy it
 // can inject when a figure is momentarily pinched against another collider.
 function advanceWorld(){
- run.world.step();
- for(const item of run.dice){
-  const b=item.body;if(b.isSleeping())continue;
-  const v=b.linvel();
-  if(item.sampled&&!run.silent)clack(item.velocity.distanceTo(v));
-  item.velocity.copy(v);item.sampled=true
- }
+ run.world.step(run.events);
+ if(run.events)diceContacts(run);
  for(const {body:b} of run.entries){
   if(b.isSleeping())continue;
   const v=b.linvel(),w=b.angvel(),lateral=Math.hypot(v.x,v.z);
@@ -163,7 +158,7 @@ function settleNow(){
 function endSimulation(){
  if(!run)return;
  cancelAnimationFrame(run.frame);
- run.world.free();run=null
+ run.events?.free();run.world.free();run=null
 }
 function simulate(hand,launch){
  endSimulation();
@@ -230,6 +225,8 @@ function grab(e){
  delete selected.rest;
  d.high=e.shiftKey;d.lift=d.high?2.2:.55;
  const session=simulate(selected),{p,q}=transform(selected);
+ d.angle=selected.a;
+ d.lift*=reach(p,q,new V(0,d.lift,0));
  if(d.high)setHigh(session.held,true);
  session.held.setTranslation(p.addScaledVector(up,d.lift),true);
  session.held.setRotation(q,true);
@@ -261,37 +258,108 @@ function shoulderHit(velocity){
 function setHigh(body,high){
  for(let i=0;i<body.numColliders();i++)body.collider(i).setSensor(high)
 }
+// Cast the actual base, limbs and equipment against scenery only. Moving
+// figures and dice still receive impulses from the hand in the solver.
+function reach(p,q,delta){
+ const distance=delta.length();
+ if(distance<.00001)return 1;
+ let t=1;
+ for(const {shape} of shapes(assets.get(selected.asset))){
+  const hit=run.world.castShape(p,q,delta,shape,0,t,false,R.QueryFilterFlags.ONLY_FIXED);
+  if(hit)t=Math.max(0,hit.time_of_impact-.012/distance);
+  if(!t)break
+ }
+ return t
+}
+function clearTurn(p,q){
+ return shapes(assets.get(selected.asset)).every(({shape})=>
+  !run.world.intersectionWithShape(p,q,shape,R.QueryFilterFlags.ONLY_FIXED))
+}
+function carryPath(s,high,from,rot){
+ const start=selected.site,candidate={...selected};
+ relocate(candidate,s);
+ const {p,q}=transform(candidate);
+ const bottom=pose(start).p;
+ const lift=high?2.2:.55;
+ const local=start.type===s.type&&start.id===s.id&&start.floor===s.floor&&start.end===s.end;
+ const level=local||Math.abs(bottom.y-p.y)<.001;
+ const to=p.clone().addScaledVector(up,lift);
+ // When changing floors, pick up before crossing the deck edge and
+ // descend only once clear. Never cut diagonally through a platform.
+ const begin=from.clone(),end=to.clone();
+ const crossesRail=start.type==='bridge'||s.type==='bridge';
+ if(!level)begin.y=end.y=Math.max(bottom.y,p.y)+Math.max(lift,crossesRail?1.12:0);
+ else begin.y=bottom.y+lift;
+ const rise=begin.clone().sub(from);
+ const upTo=reach(from,rot,rise);
+ if(upTo<1){
+  if(!level||rise.y<0)return null;
+  begin.copy(from).addScaledVector(rise,upTo);
+  end.y+=begin.y-bottom.y-lift
+ }
+ const delta=end.clone().sub(begin);
+ let t=reach(begin,rot,delta);
+ // The wider plinth must also fit where the piece will be put down.
+ if(!high&&local&&s.type==='mat')t=Math.min(t,reach(bottom,rot,delta));
+ if(t<1){
+  if(!local)return null;
+  const stop={...start};
+  for(const k of s.type==='bridge'?['t','side']:['x','z'])stop[k]=T.MathUtils.lerp(start[k],s[k],t);
+  candidate.site=stop;
+  end.copy(begin).addScaledVector(delta,t)
+ }
+ const last=level?end:to;
+ if(!level&&reach(end,q,to.clone().sub(end))<1)return null;
+ if(rot.angleTo(q)>.0001&&!clearTurn(last,q))return null;
+ const route=[];
+ if(begin.distanceToSquared(from)>1e-8)route.push(begin);
+ route.push(end);
+ if(!level&&end.distanceToSquared(to)>1e-8)route.push(to);
+ return {candidate,q,route,stopped:t<1,lift:last.y-pose(candidate.site).p.y}
+}
 function sweep(s,e){
  const d=drag,body=run.held;
  const from=new V().copy(body.translation()),rot=new Q().copy(body.rotation());
- relocate(selected,s);
- const {p,q}=transform(selected);
- d.lift=e.shiftKey?2.2:.55;p.addScaledVector(up,d.lift);
+ const path=carryPath(s,!!e.shiftKey,from,rot);
  const duration=Math.max(0,Math.min(.064,(e.timeStamp-d.stamp)*.001));
  d.stamp=e.timeStamp;
- const dist=from.distanceTo(p);
- // Subdivide even a single large mouse event. Limit the hand speed to
- // avoid tunnelling and extreme energy transfer on low frame rates.
- if(!!e.shiftKey!==!!d.high)setHigh(body,!!e.shiftKey);
- if(d.high||e.shiftKey){
-  body.setTranslation(p,true);body.setRotation(q,true)
- }else if(dist>.0001||rot.angleTo(q)>.0001){
-  const n=Math.max(1,Math.ceil(dist/.156),Math.ceil(rot.angleTo(q)/.1),Math.round(duration/step));
-  const at=new V(),orient=new Q(),velocity=p.clone().sub(from).multiplyScalar(1/(n*step));
-  for(let i=1;i<=n;i++){
-   body.setNextKinematicTranslation(at.lerpVectors(from,p,i/n));
-   body.setNextKinematicRotation(orient.slerpQuaternions(rot,q,i/n));
-   advanceWorld();shoulderHit(velocity)
-  }
-  run.last=performance.now();captureMotion()
+ if(!path){
+  selected.a=d.angle;d.stopped=true;sync();
+  hint.textContent='Terrain blocks this move. Move around it or lift clear.';return
  }
- d.high=e.shiftKey;
+ const {candidate,q,route}=path;
+ Object.assign(selected,candidate);
+ d.angle=selected.a;d.lift=path.lift;d.stopped=path.stopped;
+ const high=!!e.shiftKey;
+ if(high!==!!d.high)setHigh(body,high);
+ // Subdivide the reachable part of the path for collisions with loose pieces.
+ const at=new V(),orient=new Q();
+ for(const p of route){
+  const dist=from.distanceTo(p);
+  if(d.high||high){
+   body.setTranslation(p,true);body.setRotation(q,true)
+  }else if(dist>.0001||rot.angleTo(q)>.0001){
+   const n=Math.max(1,Math.ceil(dist/.156),Math.ceil(rot.angleTo(q)/.1),Math.round(duration/step));
+   const velocity=p.clone().sub(from).multiplyScalar(1/(n*step));
+   for(let i=1;i<=n;i++){
+    body.setNextKinematicTranslation(at.lerpVectors(from,p,i/n));
+    body.setNextKinematicRotation(orient.slerpQuaternions(rot,q,i/n));
+    advanceWorld();shoulderHit(velocity)
+   }
+  }
+  from.copy(p);rot.copy(q)
+ }
+ if(!d.high&&!high){run.last=performance.now();captureMotion()}
+ d.high=high;
  blocked=!roomFor(selected);
  if(!blocked)d.safe=structuredClone(selected);
- sync()
+ sync();
+ if(d.stopped)hint.textContent='Terrain blocks this move. Move around it or lift clear.'
 }
 function releaseHand(d,e){
- const s=e?.type==='pointerup'?(d.turnOnly?selected.site:surface(e,selected.asset)):null;
+ // Pointer-up may be on the far side of a wall. Only commit the position
+ // actually reached by the hand, keeping off-board release as cancellation.
+ const s=e?.type==='pointerup'&&(d.turnOnly||surface(e,selected.asset))?selected.site:null;
  blocked=false;
  if(!s){
   const id=selected.id;endSimulation();restore(JSON.parse(d.before));selected=layout.figures.find(f=>f.id===id);sync();return
@@ -304,7 +372,7 @@ function releaseHand(d,e){
   // only reported two widely spaced mouse coordinates.
   let free=d.safe;
   const previous=d.safe.site;
-  if(!d.high&&previous.type===s.type&&previous.id===s.id&&previous.end===s.end){
+  if(!d.high&&previous.type===s.type&&previous.id===s.id&&previous.end===s.end&&previous.floor===s.floor){
    const dist=pose(s).p.distanceTo(pose(previous).p);
    const n=Math.min(30,Math.ceil(dist/.07));
    for(let i=1;i<n;i++){

@@ -91,10 +91,12 @@ const veilScene=new T.Scene();veilScene.add(veil);
 let hand=null;
 const reading=document.createElement('div');
 reading.id='reading';reading.hidden=true;
-reading.innerHTML='<div><button data-read="flip">Flip · F</button><button data-read="flat">Flat view · Right click</button><button data-read="down">Put down · Esc</button></div>';
+reading.innerHTML='<div><button data-read="flip">Flip · F</button><button data-read="down">Put down · Esc</button></div>';
 document.body.append(reading);
 function liftSheet(s){
  if(hand)return;
+ handScene.environment=scene.environment;
+ handScene.environmentIntensity=.16;
  stopWalk();openTeam=s.team;saveSheets();handCam=camera.isPerspectiveCamera?new T.PerspectiveCamera():new T.OrthographicCamera();
  const m=s.sheet;
  const root=new T.Group();handScene.add(root);
@@ -107,7 +109,11 @@ function liftSheet(s){
  const original=m.children.map(child=>{
   const mat=child.material;
   child.material=mat.clone();child.material.toneMapped=false;
-  child.material.onBeforeCompile=()=>{};
+  // Keep the small type crisp in hand without changing distant tabletop mipmaps.
+  if(mat.map)child.material.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+    T.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )','texture2D( map, vMapUv, -0.48 )'))
+  };
   return mat
  });
  root.add(m);m.position.set(0,0,0);m.rotation.set(0,0,s.current*pi,'YXZ');
@@ -144,7 +150,7 @@ function drawSheet(){
  const h=hand,m=h.s.sheet,now=performance.now();
  const instant=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const ease=t=>t*t*(3-2*t);
- const time=instant?1:T.MathUtils.clamp((now-h.start)/(h.to?420:330),0,1);
+ const time=instant?1:T.MathUtils.clamp((now-h.start)/(h.to?300:330),0,1);
  h.u=T.MathUtils.lerp(h.from,h.to,ease(time));
  if(!h.to&&time===1){returnSheet();return}
  const u=h.u;
@@ -191,12 +197,11 @@ reading.onpointermove=e=>{
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
  hand.tx=(e.clientX/innerWidth-.5)*.082;hand.ty=(e.clientY/innerHeight-.5)*.055;redraw()
 };
-reading.oncontextmenu=e=>{e.preventDefault();lowerSheet(true)};
+reading.oncontextmenu=e=>e.preventDefault();
 reading.onclick=e=>{
  if(!hand)return;
  const b=handAction(e),act=e.target.dataset.read||b?.act;
  if(act==='flip')flipHeld();
- else if(act==='flat')lowerSheet(true);
  else if(act==='find'){returnSheet();findFigure(b.value)}
  else if(act==='guide')window.open(guide,'_blank','noopener');
  else if(act==='clear'||act==='use')tickUnit(hand.s,act,b.value);

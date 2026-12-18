@@ -12,8 +12,56 @@ const stock=new T.MeshStandardMaterial({color:0xb1a28b,roughness:.93});
 const brass=new T.MeshStandardMaterial({color:0xbd8747,metalness:.57,roughness:.46});
 const tray=new T.MeshStandardMaterial({color:0x241e1b,roughness:.82});
 const boardW=35.6,boardH=8.8;
-export const sheetW=297/25.4,sheetH=210/25.4;
+const paperW=297/25.4,paperH=210/25.4,seal=4/25.4;
+export const sheetW=paperW+2*seal,sheetH=paperH+2*seal;
 export const sheetX=-11.61,trayX=14.48;
+// One transparent envelope surrounds the A4 insert, including on the reverse.
+// Keep the film separate from the print so its sealed margin reveals the table.
+const sleeve=new T.Shape(),sx=sheetW/2,sy=sheetH/2,r=.145;
+sleeve.moveTo(-sx+r,-sy);
+sleeve.lineTo(sx-r,-sy);sleeve.absarc(sx-r,-sy+r,r,-tau/4,0);
+sleeve.lineTo(sx,sy-r);sleeve.absarc(sx-r,sy-r,r,0,tau/4);
+sleeve.lineTo(-sx+r,sy);sleeve.absarc(-sx+r,sy-r,r,tau/4,tau/2);
+sleeve.lineTo(-sx,-sy+r);sleeve.absarc(-sx+r,-sy+r,r,tau/2,3*tau/4);
+const laminate=new T.ExtrudeGeometry(sleeve,{depth:.036,bevelEnabled:false,curveSegments:7}).translate(0,0,-.018);
+const film=new T.ShaderMaterial({
+ transparent:true,depthWrite:false,
+ uniforms:{halfSize:{value:new T.Vector2(sx,sy)},margin:{value:seal},corner:{value:r}},
+ vertexShader:`
+  varying vec2 local;
+  varying vec3 eye,n;
+  void main(){
+   local=position.xy;
+   vec4 p=modelViewMatrix*vec4(position,1.);
+   eye=-p.xyz;n=normalMatrix*normal;
+   gl_Position=projectionMatrix*p;
+  }`,
+ fragmentShader:`
+  uniform vec2 halfSize;
+  uniform float margin,corner;
+  varying vec2 local;
+  varying vec3 eye,n;
+  void main(){
+   vec2 q=abs(local)-halfSize+corner;
+   float d=corner-length(max(q,0.))-min(max(q.x,q.y),0.);
+   float aa=max(.006,fwidth(d)*.75);
+   float rim=1.-smoothstep(.012,.024+aa,d);
+   float seam=1.-smoothstep(.003,.012+aa,abs(d-margin+.028));
+   float clear=1.-smoothstep(margin-aa,margin+aa,d);
+   vec3 N=normalize(n),V=normalize(eye);
+   vec3 R=reflect(-V,N);
+   // Broad strip light and a faint second catch move with the viewing angle.
+   float a=R.x+.48*R.y+.003*sin(2.7*local.y+local.x);
+   float band=1.-smoothstep(.026,.073,abs(a+.134));
+   float glint=1.-smoothstep(.006,.015,abs(a+.218));
+   float fresnel=pow(1.-abs(dot(V,N)),4.);
+   float shine=.18*band+.09*glint+.22*fresnel;
+   float alpha=.012+.145*clear+.44*rim+.17*seam+shine*(1.+clear);
+   vec3 tint=mix(vec3(.54,.72,.77),vec3(.97,1.,1.),clamp(rim+seam+shine*7.,0.,1.));
+   gl_FragColor=vec4(tint,min(alpha,.89));
+   #include <colorspace_fragment>
+  }`
+});
 function printCard(team,slots){
  const {side,title}=team,cvs=document.createElement('canvas');
  const unit=108,w=cvs.width=Math.round(boardW*unit),h=cvs.height=Math.round(boardH*unit);
@@ -89,12 +137,13 @@ export function makeStand(team,die,materials,used){
  slab(boardW,boardH,.084,stock,0,-.10,0,.027);
  add(new T.PlaneGeometry(boardW-.03,boardH-.03),printCard(team,slots),0,-.054,0,true);
  const sheet=new T.Group();sheet.position.set(sheetX,-.027,0);group.add(sheet);
- const edges=add(new T.BoxGeometry(sheetW,sheetH,.013),new T.MeshStandardMaterial({color:0xc7cdc9,roughness:.27}),0,0,0,true,sheet);
+ add(laminate,film,0,0,0,true,sheet);
+ add(new T.BoxGeometry(paperW,paperH,.013),new T.MeshStandardMaterial({color:0xc7cdc9,roughness:.27}),0,0,0,true,sheet);
  const faces=[0,1].map(side=>{
   const print=artwork(team,marks[team.side],side,used);
   const map=new T.CanvasTexture(print.page);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;
   const mat=new T.MeshPhysicalMaterial({map,roughness:.58,clearcoat:.68,clearcoatRoughness:.19});
-  const face=add(new T.PlaneGeometry(sheetW,sheetH),mat,0,side?-.012:.012,0,true,sheet);
+  const face=add(new T.PlaneGeometry(paperW,paperH),mat,0,side?-.012:.012,0,true,sheet);
   if(side)face.rotation.set(-Math.PI/2,Math.PI,0);
   return {...print,face}
  });

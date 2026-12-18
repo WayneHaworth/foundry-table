@@ -194,6 +194,11 @@ canvas.addEventListener('pointerdown',e=>{
  e.stopImmediatePropagation();
  const slot=stand.slots.find(s=>s.display===hit.object||s.display===hit.object.parent||Math.hypot(x-s.x,z-.79)<(s.name==='Kiln'?1:.9));
  if(hit.object.parent===stand.sheet){if(tool)setTool();grabSheet(stand,e)}
+ else if(slot?.display?.visible){
+  closeBook();deploy(specialists.get(slot.id),null,stand.team.side*pi);
+  drag={action:'deploy',x:e.clientX,y:e.clientY};
+  canvas.setPointerCapture(e.pointerId)
+ }
  else if(slot)findFigure(slot.name);
  else if(x>11.5){
   const same=activeTray===stand.team.side;activeTray=stand.team.side;

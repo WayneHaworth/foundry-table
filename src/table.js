@@ -267,7 +267,7 @@ function adopt(plan){
  serial+=plan.pieces.length+plan.links.length;
  layout=plan
 }
-function generate(){adopt(layouts.initial());layout.figures=bothForces(serial);serial+=layout.figures.length}
+function generate(){adopt(layouts.initial())}
 function anchor(o,point){
  const p=new V(point.x-o.x,0,point.z-o.z).applyAxisAngle(new V(0,1,0),-o.a);
  const t=1/Math.max(.0001,Math.abs(p.x)/3,Math.abs(p.z)/2.5);
@@ -569,7 +569,7 @@ function sync(){
  }
  $('undo').disabled=!history.length;
  hint.classList.toggle('active',!!deploying||!!incoming||blocked);
- hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Drag to move   ·   Q / E rotate   ·   C duplicate   ·   Delete remove':'Drag scenery   ·   Right drag to orbit   ·   WASD / middle drag to pan   ·   Wheel to zoom';
+ hint.textContent=tool==='dice'?(drag?.action==='throw'?(drag.place?'Move die   ·   Esc to cancel':'Release to throw   ·   Esc to cancel'):'Drag and release to throw   ·   G closes tray'):blocked?'No room here   ·   Move the base to a clear spot':incoming?'Loading miniature… Click a spot on the board to place it.':deploying?'Click to place '+assets.get(deploying.asset).name+'   ·   Alt for mat   ·   Q / E rotate   ·   Esc cancel':selected?.kind==='mini'?'Hold & wheel to rotate   ·   Shift to lift high   ·   Alt for mat   ·   F focus':tool==='bridge'?(start?'Choose an edge on another deck':'Choose the first deck edge'):tool==='measure'?(start?'Click to finish measuring · Esc to close':'Click two points to measure in inches'):tool?'Click to place '+types[tool][0].toLowerCase()+'   ·   Q / E rotate   ·   Esc cancel':selected?.kind?'Wheel or Q / E to rotate   ·   Shift for 1°   ·   C duplicate   ·   Delete remove':'Drag scenery   ·   Right drag to orbit   ·   WASD to pan   ·   Hold middle to measure   ·   Wheel to zoom';
  redraw()
 }
 const ghostMat=new T.MeshStandardMaterial({vertexColors:true,transparent:true,opacity:.68,depthWrite:false});
@@ -604,6 +604,19 @@ function moveSelected(){
  }
  sync()
 }
+function showDistance(a,p,e){
+ pointerDot.visible=!!p;
+ if(p)pointerDot.position.copy(p);
+ measureLine.visible=!!(a&&p);
+ const label=$('dist');label.hidden=!measureLine.visible;
+ if(measureLine.visible){
+  measureLine.geometry.setFromPoints([a,p]);measureLine.frustumCulled=false;
+  label.textContent=a.distanceTo(p).toFixed(2)+' in';
+  label.style.left=T.MathUtils.clamp(e.clientX,48,innerWidth-48)+'px';
+  label.style.top=Math.max(104,e.clientY)+'px'
+ }
+ redraw()
+}
 function updatePreview(e){
  if(incoming){incoming.pointer=e;canvas.style.cursor='progress';return}
  if(deploying){
@@ -616,27 +629,29 @@ function updatePreview(e){
  if(ghost){ghost.visible=!!f&&Math.max(Math.abs(f.x),Math.abs(f.z))<=18;if(f)ghost.position.copy(f)}
  if(tool==='bridge'||tool==='measure'){
   const p=tool==='bridge'?(isDeck(o)?end(anchor(o,hit.point)):null):hit?.point||f;
-  pointerDot.visible=!!p;if(p)pointerDot.position.copy(p);
-  if(start&&p){
-   const a=tool==='bridge'?end(start):start;
-   measureLine.visible=true;measureLine.geometry.setFromPoints([a,p]);measureLine.frustumCulled=false;
-   $('dist').hidden=false;$('dist').textContent=a.distanceTo(p).toFixed(2)+' in';
-   $('dist').style.left=e.clientX+'px';$('dist').style.top=e.clientY+'px'
-  }
+  if(start)showDistance(tool==='bridge'?end(start):start,p,e);
+  else{pointerDot.visible=!!p;if(p)pointerDot.position.copy(p)}
  }
  canvas.style.cursor=tool==='dice'||hit?.object.userData.die!==undefined?'grab':tool?'crosshair':o||sheetHit()?'grab':'default';
  if(ghost||tool==='measure'||tool==='bridge')redraw()
 }
 const clamp=x=>Math.min(17.95,Math.max(-17.95,x));
 canvas.oncontextmenu=e=>e.preventDefault();
+canvas.onauxclick=e=>{if(e.button===1)e.preventDefault()};
+window.addEventListener('blur',()=>{if(drag?.action==='ruler')finishDrag()});
 canvas.onpointerdown=e=>{
  if(drag)return;
  hideCase();canvas.setPointerCapture(e.pointerId);
  const f=ray(e),hit=pick(true),o=hit?.object.userData.entry;
+ if(e.button===1&&!e.shiftKey&&!previousView){
+  e.preventDefault();
+  const origin=hit?.point||f;
+  drag={action:'ruler',origin,pointer:e.pointerId};
+  canvas.style.cursor='crosshair';showDistance(origin,origin,e);return
+ }
  const base={x:e.clientX,y:e.clientY,theta,tilt,focus:focus.clone(),f};
  if(e.button!==0||previousView){
   drag={...base,action:e.button!==1?'orbit':'pan'};
-  if(e.button===2&&!previousView&&!tool&&!deploying&&!incoming&&!hit)drag.paper=sheetHit();
   if(drag.action==='pan'&&camera===perspective){
    // Near the horizon the ground plane may be miles from the cursor.
    drag.screen=new T.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new V()),focus);
@@ -669,20 +684,23 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
  hoverPoint=e;
+ if(drag?.action==='ruler'){
+  if(e.pointerId!==drag.pointer)return;
+  if(!(e.buttons&4)){finishDrag();return}
+  const floor=ray(e);
+  showDistance(drag.origin,pick(true)?.point||floor,e);return
+ }
  if(!drag){
   if(previousView){canvas.style.cursor=lights.lens?.active?'crosshair':'grab';return}
   updatePreview(e);return
  }
  let dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(drag.action==='deploy'){updatePreview(e);return}
  if(drag.action==='tray'){
   if(Math.hypot(dx,dy)>4)startTrayThrow(e);
   return
  }
  if(drag.action==='sheet'){moveSheet(e);return}
- if(drag.paper){
-  if(Math.hypot(dx,dy)<5)return;
-  drag.paper=null
- }
  if(drag.action==='throw'){swingDice(e);return}
  if(drag.action==='orbit'){
   theta=drag.theta-dx*.007;tilt=Math.min(pi/2-.001,Math.max(.16,drag.tilt+dy*.006));frame()
@@ -703,10 +721,25 @@ canvas.onpointermove=e=>{
  }
 };
 function finishDrag(e){
+ if(drag?.action==='ruler'&&e&&e.pointerId!==drag.pointer)return;
  const d=drag;drag=null;
+ if(d?.action==='ruler'){
+  showDistance(null,null);
+  canvas.style.cursor=tool?'crosshair':'grab';
+  return
+ }
+ if(d?.action==='deploy'){
+  canvas.style.cursor='grab';
+  if(e?.type!=='pointerup'){setTool();return}
+  // A tap leaves the figure on the pointer for click-to-place.
+  if(Math.hypot(e.clientX-d.x,e.clientY-d.y)<4)return;
+  if(incoming){incoming.drop=e;return}
+  const site=deploying&&surface(e,deploying.asset);
+  if(site)place(site);else setTool();
+  return
+ }
  if(d?.action==='tray'){canvas.style.cursor='grab';sync();return}
  if(d?.action==='sheet'){dropSheet(d,e);return}
- if(d?.paper&&e?.type==='pointerup'&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<5){openBook(d.paper.team);return}
  if(d?.action==='orbit'&&lights.lens?.active&&e?.type==='pointerup'&&e.button===0&&Math.hypot(e.clientX-d.x,e.clientY-d.y)<4){
   chooseFocus(e,false);return
  }
@@ -727,12 +760,27 @@ function spin(v){
 canvas.onwheel=e=>{
  e.preventDefault();
  if(drag?.action==='throw'||drag?.action==='tray'){wheelDice(e);return}
- if(drag?.action==='sheet')return;
+ if(drag?.action==='sheet'||drag?.action==='ruler')return;
+ if(drag?.action==='deploy'){
+  if(deploying&&e.deltaY){deploying.a-=Math.sign(e.deltaY)*(e.shiftKey?1:5)*pi/180;updatePreview(e)}
+  return
+ }
  if(drag?.action==='carry'){
   if(!e.deltaY)return;
   if(!drag.moved){grab(e);drag.turnOnly=true}
   selected.a-=Math.sign(e.deltaY)*(e.shiftKey?1:5)*pi/180;
   sweep(selected.site,e);return
+ }
+ if(!previousView&&selected?.kind&&selected.kind!=='mini'&&(!drag||drag.action==='slide')){
+  if(!e.deltaY)return;
+  const angle=selected.a-Math.sign(e.deltaY)*(e.shiftKey?1:5)*pi/180;
+  if(drag){
+   if(!drag.moved){remember();drag.moved=true}
+   selected.a=angle;moveSelected()
+  }else{
+   remember();tryRotate(angle)
+  }
+  return
  }
  if(e.shiftKey&&(ghost||deploying||selected?.kind)){spin(-Math.sign(e.deltaY)*pi/180);return}
  const floor=ray(e),hit=pick(),next=T.MathUtils.clamp(zoom*Math.exp(-e.deltaY*.0013),.36,14);
@@ -808,8 +856,7 @@ const layouts=planner(types,anchor,plan=>{
  remember();const team=layout.figures;
  for(const o of team)relocate(o,ground(pose(o.site).p));
  adopt(plan);
- if(team.length)layout.figures=team;
- else{layout.figures=bothForces(serial);serial+=layout.figures.length}
+ layout.figures=team;
  setTool();recollect();storeMap();resumeCase()
 },()=>layout,seed=>{
  if(!layout||drag||seed===(layout.detailSeed??4197))return;
@@ -916,7 +963,7 @@ $('watch').onclick=async()=>{
 window.onkeydown=e=>{
  if(e.target.matches?.('#layoutSeed,#detailSeed'))return;
  if(e.key==='Alt'&&(deploying||drag?.action==='carry'))e.preventDefault();
- if(drag){if(e.key==='Escape'&&['carry','throw','tray'].includes(drag.action))finishDrag();return}
+ if(drag){if(e.key==='Escape'&&['carry','throw','tray','deploy','ruler'].includes(drag.action))finishDrag();return}
  let k=e.key.toLowerCase();
  if(k==='escape'&&!$('shelf').hidden){terrainDrawer(false);$('terrainTab').focus();return}
  if(k==='m'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.repeat){togglePhoto();return}

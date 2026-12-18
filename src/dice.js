@@ -30,7 +30,7 @@ function dieFace(value){
 const dieGeo=new RoundedBoxGeometry(dieSize,dieSize,dieSize,5,rounding);
 const diceMaterials=values.map(dieFace),diceMeshes=[];
 for(const m of diceMaterials)m.userData.tablePiece=true;
-let handful=3,shownRoll='',soundOn=true,diceAudio,clackBuffer,lastClack=0;
+let handful=3,shownRoll='',soundOn=true;
 const dicePanel=$('dicePanel');
 function validateDice(data){
  data.dice??=[];
@@ -91,32 +91,77 @@ $('fewer').onclick=()=>adjustTray(activeTray,-1);
 $('more').onclick=()=>adjustTray(activeTray,1);
 $('throwTray').onclick=()=>throwTray(activeTray);
 $('clearDice').onclick=()=>{remember();layout.dice=[];sync();storeMap()};
+// Individual recorded contacts. Six hard landings, six softer bounces,
+// then six dice-on-dice clicks. Each slot is 72 ms of mono PCM at 32 kHz.
+const dieMass=.44;
+let diceAudio,diceBus,diceSamples;
+const previousHit=[-1,-1,-1];
 function armSound(){
  if(!soundOn||!window.AudioContext)return;
  try{
   if(!diceAudio){
-   diceAudio=new AudioContext();
-   const rate=diceAudio.sampleRate;
-   clackBuffer=diceAudio.createBuffer(1,Math.round(rate*.078),rate);
-   const data=clackBuffer.getChannelData(0);
-   for(let i=0;i<data.length;i++){
-    const t=i/rate;
-    data[i]=.56*(Math.random()*2-1)*Math.exp(-360*t)+(.24*Math.sin(2*pi*1120*t)+.12*Math.sin(2*pi*2493*t))*Math.exp(-103*t)+.12*Math.sin(2*pi*338*t)*Math.exp(-86*t)
-   }
+   diceAudio=new AudioContext({latencyHint:'interactive'});
+   const bytes=atob('__DICE_AUDIO__');
+   diceSamples=Array.from({length:18},(_,k)=>{
+    const sample=diceAudio.createBuffer(1,2304,32000),data=sample.getChannelData(0);
+    for(let i=0,j=44+k*4608;i<data.length;i++,j+=2){
+     data[i]=((bytes.charCodeAt(j)|bytes.charCodeAt(j+1)<<8)<<16)/2147483648
+    }
+    return sample
+   });
+   diceBus=diceAudio.createGain();
+   // Give the mat a softer top end than bare wood.
+   const eq=diceAudio.createBiquadFilter();eq.type='highshelf';
+   eq.frequency.value=3100;eq.gain.value=-4;
+   diceBus.connect(eq).connect(diceAudio.destination)
   }
   if(diceAudio.state==='suspended')diceAudio.resume().catch(()=>{})
  }catch{soundOn=false}
 }
-function clack(speed){
- if(!soundOn||!diceAudio||!clackBuffer||speed<2.6||diceAudio.currentTime-lastClack<.024)return;
- lastClack=diceAudio.currentTime;
+function clack(speed,point,plastic=false,delay=0,scale=1){
+ if(!soundOn||!diceSamples||speed<1.5)return;
+ const bank=plastic?2:speed>10?0:1;
+ let index=Math.floor(Math.random()*6);
+ if(index===previousHit[bank])index=(index+1)%6;
+ previousHit[bank]=index;
  const source=diceAudio.createBufferSource(),gain=diceAudio.createGain();
- source.buffer=clackBuffer;source.playbackRate.value=.73+Math.random()*.58;
- gain.gain.value=Math.min(.23,speed*.009);source.connect(gain).connect(diceAudio.destination);source.start()
+ source.buffer=diceSamples[bank*6+index];
+ source.playbackRate.value=(plastic?.98:.93)+Math.random()*.10;
+ const energy=Math.min(1,(speed-1.3)/33);
+ gain.gain.value=(plastic?.14:.26)*scale*Math.pow(energy,.74);
+ source.connect(gain);
+ if(point&&diceAudio.createStereoPanner){
+  const pan=diceAudio.createStereoPanner();
+  pan.pan.value=T.MathUtils.clamp(new V().copy(point).project(camera).x*.63,-.68,.68);
+  gain.connect(pan).connect(diceBus)
+ }else gain.connect(diceBus);
+ source.start(diceAudio.currentTime+delay)
+}
+// Use contact impulses, with a short retrigger guard per die so resting
+// corners stay quiet. Preserve the spacing of substeps within a video frame.
+function diceContacts(session){
+ const {events,dieBodies}=session;
+ session.soundTime+=step;
+ if(!soundOn||session.silent)return;
+ events.drainContactForceEvents(event=>{
+  const a=dieBodies.get(event.collider1()),b=dieBodies.get(event.collider2()),hit=a||b;
+  if(!hit)return;
+  const speed=event.totalForceMagnitude()*step/dieMass;
+  if(speed<1.5||session.soundTime-hit.lastHit<.021)return;
+  hit.lastHit=session.soundTime;
+  if(a&&b)b.lastHit=session.soundTime;
+  const now=diceAudio.currentTime;
+  if(!session.soundStart||Math.abs(session.soundStart+session.soundTime-now)>.075)
+   session.soundStart=now-session.soundTime+.011;
+  const delay=Math.max(0,session.soundStart+session.soundTime-now);
+  const scale=1/Math.sqrt(1+.20*(session.dice.length-1));
+  clack(speed,hit.body.translation(),!!(a&&b),delay,scale)
+ })
 }
 $('soundDice').onclick=()=>{
  soundOn=!soundOn;$('soundDice').textContent=soundOn?'Sound on':'Sound off';
- $('soundDice').setAttribute('aria-pressed',String(soundOn));if(soundOn)armSound()
+ $('soundDice').setAttribute('aria-pressed',String(soundOn));if(soundOn)armSound();
+ if(diceBus)diceBus.gain.setTargetAtTime(soundOn?1:0,diceAudio.currentTime,.004)
 };
 function resettleDice(){
  if(layout.dice.length&&!run)simulate(null)
@@ -126,12 +171,19 @@ function dieShape(){
  return new R.RoundCuboid(side,side,side,rounding)
 }
 function makeDice(session,launch){
+ if(layout.dice.length&&diceSamples){
+  session.events=new R.EventQueue(true);session.dieBodies=new Map();session.soundTime=0
+ }
  session.dice=layout.dice.map((d,i)=>{
   const body=session.world.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(...d.p)
     .setRotation(new Q().fromArray(d.q)).setCcdEnabled(true).setLinearDamping(.44).setAngularDamping(.68));
-  session.world.createCollider(new R.ColliderDesc(dieShape())
-    .setMass(.44).setFriction(.50).setRestitution(.48).setRestitutionCombineRule(R.CoefficientCombineRule.Max),body);
-  return {d,body,launch:launch?.get(i),velocity:new V()}
+  const desc=new R.ColliderDesc(dieShape())
+    .setMass(dieMass).setFriction(.50).setRestitution(.48).setRestitutionCombineRule(R.CoefficientCombineRule.Max);
+  if(session.events)desc.setActiveEvents(R.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(dieMass*1.5/step);
+  const collider=session.world.createCollider(desc,body);
+  const item={d,body,launch:launch?.get(i),lastHit:-1};
+  session.dieBodies?.set(collider.handle,item);
+  return item
  })
 }
 function fireDice(session){
@@ -254,7 +306,7 @@ function releaseDice(d,e){
  if(d.place){
   if(Math.hypot(e.clientX-d.x,e.clientY-d.y)>3)moveDie(e,d);else d.ok=false;
   if(d.ok){
-   remember(d.before);layout.dice[d.id].p=d.drop;clack(4.5);storeMap()
+   remember(d.before);layout.dice[d.id].p=d.drop;clack(4.5,new V().fromArray(d.drop));storeMap()
   }else layout.dice=JSON.parse(d.before).dice;
   canvas.style.cursor='grab';sync();return
  }

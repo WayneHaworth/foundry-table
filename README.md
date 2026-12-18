@@ -2,13 +2,14 @@
 
 [Play in your browser](https://waynehaworth.github.io/foundry-table/)
 
-A freeform 3D tabletop in an industrial furnace hall. On your first visit, the seven Tithe Guard and five Cinderjaw Crew deploy at opposite ends of the table. Each side has a 400-point squad, a roster and a dice tray. Use a desktop browser with hardware acceleration and a mouse. The twelve models total about 104 MB on first download.
+A freeform 3D tabletop in an industrial furnace hall. The seven Tithe Guard and five Cinderjaw Crew start on their team stands. Each side has a 400-point squad, a laminated roster and a dice tray. Use a desktop browser with hardware acceleration and a mouse. The twelve models total about 104 MB on first download.
 
 ## Take a look around
 
-- Right-drag to orbit, middle-drag or use **WASD** to pan and scroll to zoom. Drag a figure to move it and scroll while holding it to rotate. Select a figure and press **F** for a close look.
-- Under **Miniatures**, choose **Regroup Guard** or **Regroup Crew** to gather one of each figure in a clear space. Extra copies and your own figures stay in place. You can also pick a portrait and click the table to place another figure.
-- Click a circle on your team stand to highlight its figure. Left-click the A4 sheet to lift it, press **F** to flip it and **Esc** to lower it. Right-click the sheet for a flat reading view. Drag the sheet to move it and use **Q** and **E** to rotate it.
+- Right-drag to orbit, **Shift + middle-drag** or use **WASD** to pan and scroll to zoom. Hold the middle mouse button to measure in inches and release it to clear the ruler. Drag a figure to move it and scroll while holding it to rotate. Select a figure and press **F** for a close look.
+- Dragging a figure stops at solid terrain. Hold **Shift** to lift it over low cover. Scroll to rotate selected scenery by 5° or hold **Shift** for 1° steps. Click empty ground to zoom with the wheel again.
+- Drag a figure from its stand onto the battlefield, or click it and then click a spot to deploy. Under **Miniatures**, use **Regroup Guard** or **Regroup Crew** to deploy a whole squad. **Return squads to stands** recalls one of each figure and leaves the scenery, extra copies and imported models in place.
+- Click a circle on your team stand to highlight its figure. Left-click the A4 sheet to lift it, press **F** to flip it and **Esc** to lower it. Drag the sheet to move it and use **Q** and **E** to rotate it. The team badges open the roster directly.
 - Use **New layout** to shuffle the scenery. For a staged example, open the menu beside it and choose **Load Furnace Watch**. Press **V** to return to the table.
 - Use **−** and **+** below a tray to set the dice count, then click **Throw** to roll that many dice. For a manual throw, drag a die, scroll to change the handful and release. **G** opens the dice controls.
 - Press **T** to show or hide the Furnace Clock. Drag to change the light or press play for an automatic cycle.

@@ -51,6 +51,14 @@ function bothForces(first,front=14.15){
 }
 $('regroup').onclick=()=>regroup(false);
 $('regroupCrew').onclick=()=>regroup(true);
+$('returnSquads').onclick=()=>{
+ if(drag)return;
+ // Match Regroup's one copy per stand slot and keep all imported figures.
+ const slots=new Set(specialists.keys());
+ const remaining=layout.figures.filter(o=>!slots.delete(o.asset));
+ if(remaining.length===layout.figures.length)return;
+ remember();layout.figures=remaining;setTool();storeMap();fillStands()
+};
 async function regroup(crew){
  if(drag)return;
  setTool();const token=loading;
@@ -306,6 +314,7 @@ $('caseClose').onclick=hideCase;
 $('minis').onclick=async()=>{
  if(!$('casePanel').hidden)return hideCase();
  setTool();$('casePanel').hidden=false;$('minis').classList.add('on');$('minis').setAttribute('aria-expanded','true');
+ $('returnSquads').disabled=!layout.figures.some(o=>specialists.has(o.asset));
  const roster=$('roster');roster.replaceChildren();$('caseMsg').textContent='Opening…';
  let list=[];
  try{list=(await caseList()).filter(l=>!specialists.has(l.id));$('caseMsg').textContent=''}
@@ -323,13 +332,13 @@ async function persist(a){
  if(specialists.has(a.id))return true;
  try{await casePut(a.id,a.name,a.blob);return true}catch{return false}
 }
-async function deploy(record,drop){
+async function deploy(record,drop,facing=0){
  setTool();const token=loading;const job=incoming={drop};sync();
  try{
   const a=specialists.has(record.id)?await specialist(record.id):assets.get(record.id)||await prepare(record.blob||await caseRead(record.id),record.name,record.id);
   if(record.blob)a.temporary=!(await persist(a));
   if(token!==loading)return;
-  incoming=null;deploying={kind:'mini',id:-1,asset:a.id,a:0};
+  incoming=null;deploying={kind:'mini',id:-1,asset:a.id,a:facing};
   const s=job.drop&&surface(job.drop,a.id);
   if(s)place(s);else{
    sync();
