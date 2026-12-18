@@ -1,8 +1,8 @@
 // Fixed Sluice 07 playtest rosters. Each row is an activation, not a sculpt.
 export const teams=[
  {side:0,title:'Tithe Guard',army:'Human Defense Force',
-  inscription:'Every tenth ingot belongs to the Crown.',
-  dispatch:'The ash barge is riding low again. Shut the lock before she clears the yard.',
+  inscription:'The Crown shall have its tenth.',
+  dispatch:'The ledger says a hundred. I count ninety-nine. Seal the gates.',
   speaker:'Lock Sergeant',units:[
   ['Lock Sergeant','Company Leader',100,4,5,9,['Sergeant'],'Pistol · 12″ A2 Assault|Hand weapon · A6','Hero|Hold the Line'],
   ['Rifle section','Infantry Squad',85,5,5,3,['Rifleman','Rifleman Aiming','Rifleman Kneeling'],'Battle rifle · 24″ A2|Strike · A2','Hold the Line'],
@@ -11,8 +11,8 @@ export const teams=[
   ['Drum Gunner','Storm Trooper',90,4,4,3,['Drum Gunner'],'Shredder Drum-Rifle · 18″ A6 Rending|Strike · A2','Strider|Hold the Line']
  ]},
  {side:1,title:'Cinderjaw Crew',army:'Orc Marauders',
-  inscription:'Keep the ingots. We’re taking the furnace.',
-  dispatch:'Last one fit under a load of ash. This time we’ll have to take the chimney off.',
+  inscription:'We forge our own teeth.',
+  dispatch:'Get that furnace lit. I promised the runts their first set of iron teeth.',
   speaker:'The Foreman',units:[
   ['The Foreman','Berserker Leader',130,4,6,9,['Foreman'],'Dual berserker claws · A8','Hero|Protected|Ferocious|Strider'],
   ['Stack Jumper I','Jump Pack Orc',50,4,5,3,['Stack Jumper I'],'Pistol · 12″ A2 Assault|Hand weapon · A2','Flying|Bad Shot|Ferocious'],

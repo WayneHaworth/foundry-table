@@ -10,7 +10,8 @@ function moveGuide(e){
  footprint.scale.setScalar(2.17*r);
  footprint.quaternion.copy(origin.q);
  footprint.position.copy(origin.p).addScaledVector(up,.034);
- ruler.set(origin.p,dest,r)
+ ruler.set(origin.p,dest,r);
+ if(linkedUnit&&selected?.kind==='mini')syncSquadLinks(selected,rosterByAsset.get(selected.asset))
 }
 
 import {chalkLayer,recordMove,validateChalk} from './chalk.js';
@@ -66,6 +67,28 @@ function canUndo(){
 
 // A small enamel token clips to the near edge of each base. The face turns
 // with the viewer so the numeral stays legible from either player's side.
+import {createSquadLinks} from './squads.js';
+const squadLinks=createSquadLinks(scene);
+let linkedUnit=null;
+function syncSquadLinks(o,roster){
+ if(!o||!roster||deploying||linkedUnit!==roster.unit){
+  if(!o||!roster||roster.unit!==linkedUnit)linkedUnit=null;
+  squadLinks.hide();return
+ }
+ const mates=layout.figures.filter(f=>rosterByAsset.get(f.asset)?.unit===roster.unit);
+ if(mates.length<2){linkedUnit=null;squadLinks.hide();return}
+ const nodes=mates.map(f=>({p:pose(f.site).p.clone().addScaledVector(up,.065),r:assets.get(f.asset).r}));
+ const color=roster.team.side===0?'#5ebee8':'#e5b869';
+ squadLinks.show(nodes,color)
+}
+function toggleSquadLinks(){
+ if(selected?.kind!=='mini')return;
+ const roster=rosterByAsset.get(selected.asset);
+ if(!roster)return;
+ linkedUnit=linkedUnit===roster.unit?null:roster.unit;
+ syncSquadLinks(selected,roster);
+ redraw()
+}
 const rosterByAsset=new Map();
 for(const team of teams)for(const [unit,,,,,tough,names] of team.units)
  for(const name of names)rosterByAsset.set(squadIds.get(name),{team,unit,tough});
@@ -131,6 +154,7 @@ function syncCounters(){
  if(!o){
   asideEl.removeAttribute('data-team');
   portrait.hidden=true;
+  squadLinks.hide();
   return
  }
  const roster=rosterByAsset.get(o.asset);
@@ -159,6 +183,7 @@ function syncCounters(){
   $('activation').querySelector('span').textContent=active?'Activated':'Mark activated';
   $('activation').title=roster.unit+' · '+(active?'Clear activation (X)':'Mark activated (X)')
  }
+ syncSquadLinks(o,roster)
 }
 function wound(delta){
  if(drag||selected?.kind!=='mini')return;
@@ -261,12 +286,12 @@ function syncScopeUi(){
  const hint=$('sightHint');
  if(!hasDest){hint.hidden=true;return}
  hint.hidden=false;
- hint.innerHTML=pinned?'<span class=scopePin>Pinned</span><span class=scopeKeys><span><kbd>Tab</kbd>Swap</span><span><kbd>Esc</kbd>Close</span></span>':'<span class=scopeKeys><span><kbd>Click</kbd>Pin view</span><span><kbd>Tab</kbd>Swap</span></span><span>Orbit after pin</span>';
+ hint.innerHTML=pinned?'<span class=scopePin>Pinned</span><span>Tab swap · Esc close</span>':'<span>Click to pin · Tab swap</span>';
 }
 function closeSight(){
  if(!sighting)return;
  sightBeam.visible=false;
- sighting=null;$('scope').hidden=true;$('scope').classList.remove('pinned');canvas.style.cursor='';
+ sighting=null;$('scope').classList.remove('open','pinned');canvas.style.cursor='';
  redraw()
 }
 function pinSight(){
@@ -286,7 +311,7 @@ function openSight(){
  if(sighting||tipped(selected))return;
  sighting={source:selected,pinned:false};
  canvas.style.cursor='crosshair';
- $('scope').hidden=false;
+ $('scope').classList.add('open');
  syncScopeUi();
  aimSight(hoverPoint)
 }
@@ -304,6 +329,10 @@ function renderSight(source,dest){
  sighting.dest=dest;sighting.ready=true;
  sightBeam.visible=false;redraw();
  const photo=$('sightPhoto'),frame=$('sightFrame'),readout=$('sightReadout'),meter=$('sightMeter'),empty=$('sightEmpty'),result=$('sightResult'),badge=$('sightBadge'),distEl=$('sightDist'),bar=$('sightBar');
+ const srcRoster=rosterByAsset.get(source.asset);
+ const scope=$('scope');
+ if(srcRoster)scope.dataset.team=srcRoster.team.side===0?'guard':'crew';
+ else scope.removeAttribute('data-team');
  frame.hidden=!dest;readout.hidden=!dest;meter.hidden=!dest;empty.hidden=!!dest;
  const fromName=assets.get(source.asset).name;
  const title=$('sightTitle');
@@ -335,6 +364,7 @@ function renderSight(source,dest){
  const pct=fraction===null?null:Math.round(fraction*100);
  const [label,tint]=fraction===null?['Check view','#edbd76']:fraction===0?['Blocked','#ff937c']:fraction<.5?['Cover','#ffc46c']:fraction<.80?['Partial','#ffda93']:['Clear','#91dfbc'];
  badge.style.color=tint;
+ badge.style.background=tint+'24';
  result.textContent=pct===null||pct===0||pct===100?label:`${label} · ${pct}%`;
  bar.style.width=(pct??0)+'%';bar.style.background=tint;
  sightBeam.geometry.setFromPoints([from,to]);sightBeam.geometry.computeBoundingSphere();

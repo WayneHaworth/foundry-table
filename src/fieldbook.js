@@ -119,12 +119,12 @@ function updateInk(stand){
  face.page.getContext('2d').drawImage(page,0,0);
  face.face.material.map.needsUpdate=true;redraw()
 }
-function openBook(team){
+function openBook(team,face){
  if(!layout||drag||previousView)return;
  hideCase();if(tool==='dice')setTool();
  openTeam=team;
  const stand=stands[team.side];
- const leaf=stand.current;
+ const leaf=face??stand.current;
  const {page,hot}=stand.faces[leaf];
  folio.hidden=false;folio.classList.toggle('crew',!!team.side);
  folio.setAttribute('aria-label',team.title+' reference sheet');
@@ -141,13 +141,55 @@ function openBook(team){
   article.append(b)
  }
 }
-teams.forEach(team=>{
- const b=document.createElement('button');b.innerHTML=badge(team);
- b.title=team.title+' reference sheet (B)';b.setAttribute('aria-label',b.title);
- b.setAttribute('aria-controls','folio');b.setAttribute('aria-expanded','false');
- b.onclick=()=>{if(!folio.hidden&&team===openTeam)closeBook();else openBook(team)};
- books.append(b)
-});
+const guideTabs=[
+ ['Overview','<h4>Core principle</h4><p>All rolls use six-sided dice (D6). To succeed, roll equal to or higher than the target number (<strong>Quality</strong> or <strong>Defense</strong>). A natural <strong>6</strong> always succeeds; a natural <strong>1</strong> always fails.</p><h4>Measuring & coherency</h4><p>Measure distances between the closest points of bases. Models in the same unit must stay within <strong>2″</strong> of at least one other model (and within <strong>6″</strong> of all others in the unit).</p><h4>Game length</h4><p>Play <strong>4 rounds</strong>. Players alternate activating one unit at a time. Whoever finishes activating first starts the next round.</p>'],
+ ['Actions','<h4>Choose one per activation</h4><ul><li><strong>Hold</strong> — Stay still, then shoot.</li><li><strong>Advance</strong> — Move up to <strong>6″</strong>, then shoot.</li><li><strong>Rush</strong> — Move up to <strong>12″</strong> (cannot shoot).</li><li><strong>Charge</strong> — Move up to <strong>12″</strong> into base contact to fight in melee.</li></ul><h4>Shaken units</h4><p>Shaken units must spend their entire activation doing nothing to recover (removing Shaken). They cannot capture or contest objectives while Shaken.</p>'],
+ ['Shooting','<h4>Line of Sight & range</h4><p>Use <strong>Hold H</strong> (click to pin) to check true eye-level Line of Sight and range. Any model that can see a target within weapon range may fire.</p><h4>Resolving shots</h4><ol><li><strong>To hit:</strong> Roll one die per attack. Meet or beat the shooter’s <strong>Quality</strong>.</li><li><strong>To block:</strong> For each hit, the target rolls a die against <strong>Defense − AP</strong>.</li><li><strong>Wounds:</strong> Each failed block inflicts 1 wound. Finish wounds on an already-injured model first, removing it when wounds reach its <strong>Tough</strong> value.</li></ol><h4>Cover</h4><p>If most of the target is obscured by terrain, the target adds <strong>+1 to Defense</strong> against shooting (unless the weapon ignores cover, e.g. Blast).</p>'],
+ ['Melee','<h4>Fighting</h4><ol><li>The charging unit strikes first using its melee weapons (meet <strong>Quality</strong> to hit, defender rolls <strong>Defense − AP</strong>).</li><li>If the defender survives and isn’t Shaken, it may strike back (becomes <strong>Fatigued</strong>).</li><li>Fatigued units only hit on natural <strong>6s</strong> in melee until the next round.</li></ol><h4>After combat</h4><p>Count total wounds dealt. The loser takes a morale test if it lost the fight. If the fight was a tie or the loser passes, pull the charging unit back <strong>1″</strong> to separate.</p>'],
+ ['Morale','<h4>When to test</h4><p>Test morale when a unit drops to <strong>half or fewer</strong> of its starting models/Tough (from shooting) or <strong>loses a melee</strong>.</p><h4>Resolving</h4><p>Roll one die against the unit’s <strong>Quality</strong> (add <strong>+1</strong> with <em>Hold the Line</em> before activating or if it held still).</p><ul><li><strong>Pass:</strong> No effect.</li><li><strong>Fail (shooting):</strong> Unit becomes <strong>Shaken</strong>.</li><li><strong>Fail (melee):</strong> Unit is <strong>Shaken</strong>, or if already Shaken, <strong>Routed</strong> (removed from play).</li></ul>'],
+ ['Objectives','<h4>Setup</h4><p>Place <strong>3 objective markers</strong> outside deployment zones and at least <strong>9″</strong> apart (on Sluice Works: two on the ground, one on an accessible platform).</p><h4>Claiming</h4><p>Check within <strong>3″</strong> of each marker at the end of every round:</p><ul><li>One side present (not Shaken) → claims the marker.</li><li>Both sides present → becomes neutral.</li><li>No units present → keeps its current owner.</li></ul><p>Most markers controlled at the end of <strong>Round 4</strong> wins.</p>']
+];
+const guideModal=document.createElement('section'),pdfModal=document.createElement('section');
+guideModal.id='guideModal';guideModal.setAttribute('aria-label','GFF Beginner Guide');guideModal.setAttribute('aria-hidden','true');
+pdfModal.id='pdfModal';pdfModal.setAttribute('aria-label','Official GFF Beginner Guide PDF');pdfModal.setAttribute('aria-hidden','true');
+guideModal.innerHTML=`<div class="refCard"><div class="refHead"><div><strong>Beginner’s Guide</strong><span>GFF v3.6.1</span></div><div class="refHeadBtns"><button type="button" class="refLink" data-g="pdf">PDF ↗</button><button type="button" class="refClose" data-g="close" aria-label="Close guide"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div></div><div class="refTabs" role="tablist">${guideTabs.map(([t],i)=>`<button type="button" role="tab" data-tab="${i}" aria-selected="${i===0}">${t}</button>`).join('')}</div><div class="refBody"></div></div>`;
+pdfModal.innerHTML=`<div class="refCard refPdfCard"><div class="refHead"><div><strong>Beginner’s Guide</strong><span>GFF v3.6.1 · Official PDF</span></div><div class="refHeadBtns"><a class="refLink" href="${guide}" target="_blank" rel="noopener">New tab ↗</a><button type="button" class="refClose" data-p="close" aria-label="Close PDF"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div></div><iframe title="GFF Beginner's Guide PDF" src="about:blank"></iframe></div>`;
+document.body.append(guideModal,pdfModal);
+const guideBody=guideModal.querySelector('.refBody'),pdfFrame=pdfModal.querySelector('iframe');
+function showGuideTab(i){
+ guideModal.querySelectorAll('[role=tab]').forEach((b,idx)=>b.setAttribute('aria-selected',String(idx===i)));
+ guideBody.innerHTML=guideTabs[i][1]
+}
+showGuideTab(0);
+function closeModals(){
+ guideModal.classList.remove('open');pdfModal.classList.remove('open');
+ guideModal.setAttribute('aria-hidden','true');pdfModal.setAttribute('aria-hidden','true');
+ if(guideBtn)guideBtn.setAttribute('aria-expanded','false');
+ if(pdfBtn)pdfBtn.setAttribute('aria-expanded','false')
+}
+function openGuide(){
+ closeBook();closeModals();guideModal.classList.add('open');guideModal.setAttribute('aria-hidden','false');guideBtn.setAttribute('aria-expanded','true')
+}
+function openPdf(){
+ closeBook();closeModals();
+ if(pdfFrame.src!==guide)pdfFrame.src=guide;
+ pdfModal.classList.add('open');pdfModal.setAttribute('aria-hidden','false');pdfBtn.setAttribute('aria-expanded','true')
+}
+guideModal.onclick=e=>{
+ if(e.target===guideModal||e.target.dataset.g==='close'){closeModals();return}
+ if(e.target.dataset.g==='pdf'){openPdf();return}
+ if(e.target.dataset.tab!==undefined)showGuideTab(Number(e.target.dataset.tab))
+};
+pdfModal.onclick=e=>{if(e.target===pdfModal||e.target.dataset.p==='close')closeModals()};
+const guideBtn=document.createElement('button'),pdfBtn=document.createElement('button');
+guideBtn.type='button';pdfBtn.type='button';
+guideBtn.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5C5.2 3.5 7.8 3.5 10 5c2.2-1.5 4.8-1.5 7-.5v11c-2.2-1-4.8-1-7 .5-2.2-1.5-4.8-1.5-7-.5z"/><path d="M10 5v11"/></svg><span>Guide</span>';
+pdfBtn.innerHTML='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 2.5h7l4 4V17a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V3.5a1 1 0 0 1 1-1z"/><path d="M12 2.5v4h4M7.5 11h5M7.5 14h3.5"/></svg><span>PDF</span>';
+guideBtn.title='GFF Quick Guide';guideBtn.setAttribute('aria-controls','guideModal');guideBtn.setAttribute('aria-expanded','false');
+pdfBtn.title='Official GFF Beginner’s Guide PDF';pdfBtn.setAttribute('aria-controls','pdfModal');pdfBtn.setAttribute('aria-expanded','false');
+guideBtn.onclick=()=>{if(guideModal.classList.contains('open'))closeModals();else openGuide()};
+pdfBtn.onclick=()=>{if(pdfModal.classList.contains('open'))closeModals();else openPdf()};
+books.append(guideBtn,pdfBtn);
 folio.onclick=e=>{
  if(e.target===folio){closeBook();return}
  const {act,value}=e.target.dataset,stand=stands[openTeam.side];
@@ -175,6 +217,10 @@ function tickUnit(stand,act,value){
 window.addEventListener('keydown',e=>{
  if(hand||drag||previousView||e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.matches?.('#layoutSeed,#detailSeed'))return;
  if(e.key.toLowerCase()==='b'){if(folio.hidden)openBook(openTeam);else closeBook();return}
+ if(guideModal.classList.contains('open')||pdfModal.classList.contains('open')){
+  if(e.key==='Escape')closeModals();
+  e.stopImmediatePropagation();return
+ }
  if(!folio.hidden){
   if(e.key==='Escape')closeBook();
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){turnSheet(stands[openTeam.side]);openBook(openTeam)}

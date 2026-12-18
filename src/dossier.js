@@ -67,14 +67,15 @@ export function artwork(team,mark,reverse,used){
    ['Attacks','Roll one die per attack. Meet Quality to hit. Defend each hit by rolling Defense or better after subtracting AP. A failed block costs a wound. Remove a model at its Tough value. Finish allocating wounds to an injured rifleman first.'],
    ['Score after four rounds','Check within 3″ at each round end. One side present claims the marker. Both sides make it neutral. An empty marker keeps its owner. Shaken units cannot claim or contest. Most markers after round four wins.']
   ];
-  rect(868,213,2,910,'#b0b9b5');let y=238;
+  rect(868,213,2,910,'#b0b9b5');let y=228;
   for(const [heading,body] of sections){
-   text(heading,56,y,33,dark,true);
-   y=wrap(body,56,y+48,767,27,34)+27
+   text(heading,56,y,31,dark,true);
+   y=wrap(body,56,y+42,767,26,32)+18
   }
-  rect(56,1023,5,86,fill);
-  text('SLUICE 07    /    '+team.speaker.toUpperCase(),78,1032,21,fill,true);
-  wrap('“'+team.dispatch+'”',78,1069,734,24,30,dark);
+  const qy=Math.max(1026,y+8);
+  rect(56,qy,5,80,fill);
+  text('SLUICE 07    /    '+team.speaker.toUpperCase(),78,qy+10,21,fill,true);
+  wrap('“'+team.dispatch+'”',78,qy+46,734,24,29,dark);
   text('Unit and weapon abilities',913,238,33,dark,true);
   y=300;
   for(const [name,description] of Object.entries(traits)){

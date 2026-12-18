@@ -4,58 +4,48 @@ const lifetime=20_000,limit=64;
 const up=new T.Vector3(0,1,0),plane=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2);
 const fresh=(m,now)=>now-m.at>=0&&now-m.at<lifetime;
 
-// A broken edge, a second pass and a little loose dust on the mat.
 export function chalkPaper(width,height,seed,draw){
  const paper=document.createElement('canvas');
  paper.width=width;paper.height=height;
  const c=paper.getContext('2d');
- const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
- c.lineCap='round';c.lineJoin='round';
- function stroke(points){
-  for(let pass=0;pass<12;pass++){
-   const offset=(random()-.5)*5;
-   const path=new Path2D();
-   if(points instanceof Path2D)path.addPath(points,new DOMMatrix().translate(random()*2-1,offset));
-   else for(const [x,y] of points)path.lineTo(x+random()*2-1,y+offset+random()*2-1);
-   c.lineWidth=pass===0?5:1+random()*2;
-   c.strokeStyle=pass===0?'#ffffff94':'#ffffff39';
-   c.stroke(path)
-  }
- }
- draw(stroke,random);
- const image=c.getImageData(0,0,width,height),data=image.data;
- for(let i=3;i<data.length;i+=4)if(data[i]){
-  data[i]*=.38+.86*random();
-  // Retain the white pigment at subpixel widths in the mip chain.
-  data[i-3]=data[i-2]=data[i-1]=255
- }
- c.putImageData(image,0,0);
+ c.lineCap='butt';c.lineJoin='miter';
+ draw(c);
  return paper
 }
 function chalkTexture(...args){
  const texture=new T.CanvasTexture(chalkPaper(...args));
  texture.anisotropy=4;return texture
 }
-export const outline=chalkTexture(192,192,773,(stroke,random)=>{
- const points=[];
- for(let i=0;i<=113;i++){
-  const angle=i*.056,r=88+Math.sin(angle*5)*.8+random()*1.4;
-  points.push([96+Math.cos(angle)*r,96+Math.sin(angle)*r])
+export const outline=chalkTexture(256,256,773,c=>{
+ c.strokeStyle='rgba(255,255,255,0.82)';
+ c.lineWidth=3.5;
+ c.setLineDash([12,10]);
+ c.beginPath();c.arc(128,128,116,0,Math.PI*2);c.stroke();
+ c.setLineDash([]);
+ c.lineWidth=2.5;
+ c.strokeStyle='rgba(255,255,255,0.55)';
+ for(const a of [0,Math.PI/2,Math.PI,Math.PI*1.5]){
+  const x=Math.cos(a),y=Math.sin(a);
+  c.beginPath();c.moveTo(128+x*106,128+y*106);c.lineTo(128+x*124,128+y*124);c.stroke()
  }
- stroke(points);stroke(points.slice(23,49));stroke(points.slice(81,94))
 });
 function arrow(length,seed){
- const w=Math.min(2048,Math.max(50,Math.round(length*116)));
- return chalkTexture(w,80,seed,(stroke,random)=>{
-  const head=Math.min(40,w*.4),end=w-5;
-  let x=4;
-  while(x<end-head-7){
-   const next=Math.min(end-head-7,x+25+random()*16);
-   if(next-x>9)stroke([[x,40],[x+(next-x)*.5,39+random()*2],[next,40]]);
-   x=next+10+random()*7
-  }
-  stroke([[end-head-4,40],[end,40]]);
-  stroke([[end-head,40-head*.56],[end,40],[end-head,40+head*.49]])
+ const w=Math.min(2048,Math.max(64,Math.round(length*128)));
+ return chalkTexture(w,64,seed,c=>{
+  const head=Math.min(22,w*.32),end=w-4;
+  c.strokeStyle='rgba(255,255,255,0.78)';
+  c.lineWidth=3;
+  c.setLineDash([14,12]);
+  c.beginPath();c.moveTo(2,32);c.lineTo(Math.max(2,end-head+2),32);c.stroke();
+  c.setLineDash([]);
+  c.fillStyle='rgba(255,255,255,0.92)';
+  c.beginPath();
+  c.moveTo(end,32);
+  c.lineTo(end-head,32-head*.42);
+  c.lineTo(end-head*.78,32);
+  c.lineTo(end-head,32+head*.42);
+  c.closePath();
+  c.fill()
  })
 }
 function makeTrace(m){

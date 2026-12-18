@@ -10,7 +10,8 @@ header,#shelf,#note,aside,#dist{position:absolute;z-index:2}header{top:0;width:1
 #note{top:73px;left:50%;transform:translateX(-50%);background:#121415db;color:#d8d6ce;padding:8px 14px;border-radius:5px;white-space:nowrap;text-align:center;pointer-events:none}
 #dist{pointer-events:none;position:fixed;z-index:1}
 :root{--glass-bg:rgba(14,18,22,.72);--glass-blur:blur(18px) saturate(125%);--glass-border:1px solid rgba(255,255,255,.11);--glass-divider:rgba(255,255,255,.08);--glass-radius:10px;--glass-shadow:0 16px 40px rgba(0,0,0,.45)}
-aside{top:114px;right:19px;width:214px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:var(--glass-border);border-right:4px solid rgba(255,255,255,.18);border-radius:var(--glass-radius) 0 0 var(--glass-radius);padding:14px 14px 12px;box-shadow:var(--glass-shadow);max-height:calc(100vh - 232px);overflow:auto;scrollbar-width:thin}
+aside{top:114px;right:19px;width:214px;background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:var(--glass-border);border-right:4px solid rgba(255,255,255,.18);border-radius:var(--glass-radius) 0 0 var(--glass-radius);padding:14px 14px 12px;box-shadow:var(--glass-shadow);max-height:calc(100vh - 232px);overflow:auto;scrollbar-width:thin;opacity:0;visibility:hidden;pointer-events:none;transform:translateX(28px);transition:transform 220ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,visibility 0s linear 220ms}
+aside.open{opacity:1;visibility:visible;pointer-events:auto;transform:translateX(0);transition:transform 240ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,visibility 0s linear 0s}
 aside[data-team="guard"]{border-right-color:#2f8bb5}
 aside[data-team="crew"]{border-right-color:#c24430}
 aside .asideHead{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;margin-bottom:14px}
@@ -65,33 +66,31 @@ canvas{display:block;touch-action:none}#space{flex:1}#table{filter:drop-shadow(0
 #casePanel strong{font-size:17px;font-weight:600}#casePanel p{font-size:13px;color:#c6c5bd;line-height:1.55}#caseClose{float:right;padding:0 7px;background:none;border:0;font-size:18px}
 #minis{display:flex;align-items:center;gap:7px;color:#f9c77c;border-color:#856641}#minis.on{color:#151718;background:#edb663}#minis svg{width:16px;height:18px;fill:currentColor}
 #import,#focus{width:100%}
-#scope{position:absolute;left:18px;top:132px;z-index:5;width:min(380px,38vw);background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:var(--glass-border);border-radius:var(--glass-radius);overflow:hidden;box-shadow:var(--glass-shadow);pointer-events:none}
-#scope.pinned{pointer-events:auto}
-#scope .scopeHead{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 8px;gap:8px}
-#scope .scopeMeta{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;font:600 11px/1 Consolas,monospace;letter-spacing:.09em;text-transform:uppercase;color:#f0eadf}
-#scope .scopeMeta .scopeArrow{color:#e5b869;font-weight:400;letter-spacing:0}
-#scope .scopeMeta .scopeDest{color:#a8b2ba;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+#scope{position:absolute;left:18px;top:132px;z-index:5;width:min(380px,38vw);background:var(--glass-bg);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:var(--glass-border);border-left:4px solid rgba(255,255,255,.18);border-radius:0 var(--glass-radius) var(--glass-radius) 0;overflow:hidden;box-shadow:var(--glass-shadow);pointer-events:none;opacity:0;visibility:hidden;transform:translateX(-28px);transition:transform 220ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,visibility 0s linear 220ms}
+#scope[data-team="guard"]{border-left-color:#2f8bb5}
+#scope[data-team="crew"]{border-left-color:#c24430}
+#scope.open{opacity:1;visibility:visible;transform:translateX(0);transition:transform 240ms cubic-bezier(.22,1,.36,1),opacity 180ms ease,visibility 0s linear 0s}
+#scope.open.pinned{pointer-events:auto}
+#scope .scopeHead{display:flex;align-items:center;justify-content:space-between;padding:11px 12px 9px 14px;gap:8px}
+#scope .scopeMeta{display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;white-space:nowrap;font:700 12px/1 'Segoe UI',sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#f2ede2}
+#scope .scopeMeta .scopeArrow{color:#8d969d;font-weight:400;letter-spacing:0}
+#scope .scopeMeta .scopeDest{color:#c9d0d6;font-weight:600;overflow:hidden;text-overflow:ellipsis}
 #scope .scopeActions{display:flex;align-items:center;gap:2px;flex-shrink:0}
-#scope .scopeActions button{display:grid;place-items:center;width:22px;height:22px;padding:0;border:0;border-radius:6px;background:transparent;color:#99a3ab;cursor:pointer;transition:background 120ms ease,color 120ms ease}
-#scope .scopeActions button:hover{background:#ffffff14;color:#f6e2b8}
+#scope .scopeActions button{display:grid;place-items:center;width:24px;height:24px;padding:0;border:0;border-radius:6px;background:transparent;color:#89939b;cursor:pointer;transition:background 120ms ease,color 120ms ease}
+#scope .scopeActions button:hover{background:#ffffff14;color:#f4efe4}
 #scope .scopeActions svg{width:13px;height:13px;display:block}
-#scope .scopeFrame{position:relative;margin:0 10px;border-radius:7px;overflow:hidden;border:1px solid #ffffff14;background:#141a1e;aspect-ratio:2/1}
+#scope .scopeFrame{position:relative;margin:0 12px;border-radius:7px;overflow:hidden;border:0;background:#141a1e;aspect-ratio:2/1}
 #scope .scopeLens{position:relative;width:100%;height:100%}
 #sightPhoto{width:100%;height:100%;display:block;object-fit:cover;transform:scaleY(-1);background:#141a1e}
-#scope .scopeVignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#080b0e80 100%)}
-#scope .scopeReticle{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.7}
-#scope .scopeReadout{display:flex;align-items:center;justify-content:space-between;padding:9px 12px 10px;gap:8px}
-#sightDist{font:500 11.5px/1 Consolas,monospace;letter-spacing:.05em;color:#cfd6dc;text-transform:uppercase}
-#sightBadge{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:#ffffff0a;border:var(--glass-border);font:600 10px/1 Consolas,monospace;letter-spacing:.07em;text-transform:uppercase;color:#e7e5dc}
-#sightDot{width:5.5px;height:5.5px;border-radius:50%;background:currentColor}
-#sightMeter{height:2px;background:#ffffff12;overflow:hidden}
+#scope .scopeVignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 62%,#080b0e70 100%)}
+#scope .scopeReadout{display:flex;align-items:center;justify-content:space-between;padding:10px 12px 10px 14px;gap:8px}
+#sightDist{font:700 13px/1 Consolas,monospace;letter-spacing:.03em;color:#f2ede2}
+#sightBadge{display:inline-flex;align-items:center;padding:5px 9px;border-radius:7px;border:0;background:#ffffff0d;font:600 10px/1 Consolas,monospace;letter-spacing:.07em;text-transform:uppercase;color:#e7e5dc}
+#sightMeter{height:3px;margin:0 12px 10px;border-radius:2px;background:#ffffff12;overflow:hidden}
 #sightBar{height:100%;width:0%;transition:width 100ms ease}
 #scope .scopeEmpty{padding:34px 16px;text-align:center;font:11px Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;color:#8e98a0}
-#sightHint{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px 7px;font-size:10px;color:#8c969e;background:#0a0e1170;border-top:1px solid #ffffff0d}
-#sightHint .scopeKeys{display:flex;align-items:center;gap:8px}
-#sightHint .scopePin{display:inline-flex;align-items:center;gap:5px;color:#e5b869;font:600 9.5px/1 Consolas,monospace;letter-spacing:.07em;text-transform:uppercase}
-#sightHint .scopePin::before{content:'';width:5px;height:5px;border-radius:50%;background:#e5b869;box-shadow:0 0 6px #e5b869}
-#sightHint kbd{display:inline-block;padding:1.5px 4px;margin-right:3px;border-radius:3px;background:#ffffff0f;border:1px solid #ffffff1a;font:9.5px/1.2 Consolas,monospace;color:#cfd6dc}
+#sightHint{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 14px;font:500 10.5px/1 Consolas,monospace;letter-spacing:.04em;color:#8d969d;border-top:1px solid var(--glass-divider)}
+#sightHint .scopePin{color:#f2ede2;text-transform:uppercase;letter-spacing:.07em}
 #casePanel{width:min(332px,94vw)}
 #casePanel .included{display:flex;align-items:center;gap:8px;margin:15px 0 10px;padding:10px 12px 10px 0;border-radius:7px;background:radial-gradient(ellipse at 18% 30%,#464640,#25292a 72%);border:1px solid #504d43}
 .officers{display:grid;grid-template-columns:1fr 1fr;gap:8px}.officers button{background:radial-gradient(ellipse at 44% 23%,#464640,#25292a 80%);display:flex;align-items:center;flex-direction:column;gap:6px;padding:7px 3px 10px;color:#ffd082;font-size:13px;border-color:#504d43}.officers button:hover{border-color:#f4bd65;background:#383b39}.officers img{display:block;width:100%;max-width:114px;height:min(110px,14vh);object-fit:contain;pointer-events:none}.included img{width:43%;height:auto;pointer-events:none}
@@ -402,7 +401,7 @@ body.viewing #kitPanel{display:none}
 <button id=evening>Return to 18:00</button><small>Drag to set the time and pause. Press T to show or hide the clock in any view.</small>
 </div></section>
 <div id=note role=status></div><canvas id=dist role=img aria-label="Measured distance" hidden></canvas><div id=viewNotice role=status hidden></div><canvas id=table></canvas>
-<section id=scope hidden>
+<section id=scope>
  <div class=scopeHead>
   <span class=scopeMeta id=sightTitle></span>
   <span class=scopeActions>
@@ -415,14 +414,11 @@ body.viewing #kitPanel{display:none}
   <div class=scopeLens>
    <canvas id=sightPhoto width=840 height=420></canvas>
    <div class=scopeVignette></div>
-   <svg class=scopeReticle viewBox="0 0 200 100" preserveAspectRatio="none" aria-hidden=true>
-    <path d="M8 20V8h12M180 8h12v12M8 80v12h12M192 80v12h-12" fill="none" stroke="#ffffff" stroke-width=".6" opacity=".42"/>
-   </svg>
   </div>
  </div>
  <div id=sightReadout class=scopeReadout hidden>
   <span id=sightDist></span>
-  <span id=sightBadge><i id=sightDot></i><span id=sightResult></span></span>
+  <span id=sightBadge><span id=sightResult></span></span>
  </div>
  <div id=sightMeter hidden><div id=sightBar></div></div>
  <div id=sightHint hidden></div>
@@ -442,7 +438,7 @@ body.viewing #kitPanel{display:none}
 <p>Choose a miniature, then click a spot on the board.</p>
 <b class=own>Your miniatures</b>
 <p>In Foundry, click <b>+ Case</b> to send a copy here. You can also press <b>S</b> there to save a model and import it below.</p><button id=import>Import a Foundry model (.glb)…</button><input id=glb hidden type=file accept=".glb"><small id=caseMsg></small><div id=roster></div></section>
-<aside hidden>
+<aside>
  <div class=asideHead>
   <div class=asideIdentity>
    <img id=unitPortrait alt="" hidden>

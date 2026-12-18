@@ -530,7 +530,7 @@ const side=document.querySelector('aside'),hint=$('note');
 function sync(){
  closeSight();syncKit();
  syncChalk(layout);lockControls();syncCounters();syncDice();syncPawns();refreshStands();$('focus').hidden=true;$('stand').hidden=!tipped(selected);
- cue.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}});cue.clear();side.hidden=!selected;
+ cue.traverse(o=>{if(o.geometry){o.geometry.dispose();o.material.dispose()}});cue.clear();side.classList.toggle('open',!!selected);
  if(selected){
   const o=selected,t=types[o.kind],mini=o.kind==='mini',bridge=!t&&!mini;
   $('rotate').hidden=$('copy').hidden=bridge||mini;

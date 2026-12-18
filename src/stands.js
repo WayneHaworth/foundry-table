@@ -65,13 +65,16 @@ const film=new T.ShaderMaterial({
 function printCard(team,slots){
  const {side,title}=team,cvs=document.createElement('canvas');
  const unit=108,w=cvs.width=Math.round(boardW*unit),h=cvs.height=Math.round(boardH*unit);
- const c=cvs.getContext('2d'),gold=side?'#ffc44d':'#fbe2a0',cream='#fff6d9';
- const base=side?'#983928':'#338fbc',dark=side?'#561f19':'#123f5c';
+ const c=cvs.getContext('2d'),gold=side?'#d49a4c':'#c8a567',cream=side?'#efe4d2':'#e8e0cf';
+ const base=side?'#5e2119':'#163a50',dark=side?'#2b100d':'#0c202e';
  const mid=w/2+2.76*unit;
+ const serif="Georgia, 'Times New Roman', serif";
+ const crewFont="'Bahnschrift', 'DIN Alternate', 'Arial Narrow', Arial, sans-serif";
+ const titleFont=side?crewFont:serif;
  function rect(x,y,a,b,color){c.fillStyle=color;c.fillRect(x,y,a,b)}
  function print(s,x,y,size,color=gold,face){
   c.textBaseline='middle';c.textAlign='center';
-  c.font=(side&&!face?'normal ':'bold ')+size+'px '+(face||(side?'Impact, sans-serif':'Cinzel, Georgia, serif'));
+  c.font='bold '+size+'px '+(face||titleFont);
   c.fillStyle=color;c.fillText(s,x,y)
  }
  function stamp(x,y,size,col){
@@ -82,33 +85,54 @@ function printCard(team,slots){
  const tx=w/2+trayX*unit;
  rect(tx-320,0,680,h,dark);
  rect(0,0,1333,h,dark);
- rect(1340,0,5,h,gold);rect(tx-332,0,5,h,gold);
- c.lineWidth=5;c.strokeStyle=gold;c.strokeRect(17,17,w-34,h-34);
- c.lineWidth=2;c.strokeRect(26,26,w-52,h-52);
- for(const x of [1365,tx-358])for(const y of [48,h-48]){
-  c.save();c.translate(x,y);c.rotate(Math.PI/4);rect(-9,-9,18,18,gold);c.restore()
+ c.globalAlpha=.55;
+ rect(1338,0,2,h,gold);rect(tx-326,0,2,h,gold);
+ c.lineWidth=2;c.strokeStyle=gold;c.strokeRect(20,20,w-40,h-40);
+ c.globalAlpha=.42;
+ for(const dir of [-1,1])rect(mid+dir*(side?76:72),162,dir*606,1.5,gold);
+ c.globalAlpha=1;
+ stamp(mid,162,side?88:82,gold);
+ c.save();
+ c.letterSpacing=side?'11px':'16px';
+ print(title.toUpperCase(),mid,304,side?76:72,cream,titleFont);
+ c.restore();
+ // Minimal printed underline bracket below multi-model squad labels.
+ const slotByName=new Map(slots.map(s=>[s.name,s]));
+ for(const [unitName,,,,,,names] of team.units){
+  if(names.length<2)continue;
+  const xs=names.map(n=>slotByName.get(n)?.x).filter(Number.isFinite);
+  if(xs.length<2)continue;
+  const left=w/2+Math.min(...xs)*unit-86,right=w/2+Math.max(...xs)*unit+86;
+  const by=746;
+  c.save();
+  c.strokeStyle=gold;c.lineWidth=2;
+  c.beginPath();
+  c.moveTo(left,by-14);c.lineTo(left,by);c.lineTo(right,by);c.lineTo(right,by-14);
+  c.stroke();
+  c.restore()
  }
- // Flat two-ink print with an overprinted keyline and registered crest.
- for(const dir of [-1,1]){
-  rect(mid+dir*155,155,dir*568,5,gold);
-  rect(mid+dir*184,169,dir*539,2,gold);
-  for(let i=0;i<3;i++)rect(mid+dir*(740+i*14),132,dir*7,55,gold)
- }
- stamp(mid,156,187,dark);stamp(mid,151,187,gold);
- const word=title.toUpperCase().split('').join(side?' ':' ');
- print(word,mid,331,side?95:107,dark);
- print(word,mid,325,side?95:107,cream);
  for(const {name,x} of slots){
   const u=w/2+x*unit,y=560,r=name==='Kiln'?105:89;
-  c.beginPath();c.arc(u,y,r,0,tau);c.fillStyle=dark;c.fill();c.strokeStyle=gold;c.lineWidth=4;c.stroke();
-  c.beginPath();c.arc(u,y,r-10,0,tau);c.lineWidth=1;c.stroke();
+  c.beginPath();c.arc(u,y,r,0,tau);c.fillStyle=dark;c.fill();c.strokeStyle=gold;c.lineWidth=2.5;c.stroke();
+  c.beginPath();c.arc(u,y,r-10,0,tau);c.lineWidth=1;c.globalAlpha=.45;c.stroke();c.globalAlpha=1;
   const labels={'Rifleman Aiming':'RIFLEMAN','Rifleman Kneeling':'RIFLEMAN','Drum Gunner':'GUNNER','Hook Runner':'HOOK RUNNER','Stack Jumper I':'JUMPER','Stack Jumper II':'JUMPER'};
-  print(labels[name]||name.toUpperCase(),u,715,side?32:30,cream,side?'Arial':'Cinzel, Georgia, serif')
+  print(labels[name]||name.toUpperCase(),u,715,26,cream,titleFont)
  }
- rect(mid-781,780,1562,2,gold);
  c.save();
- if(side){c.letterSpacing='3px';c.wordSpacing='6px'}
- print(team.inscription.toUpperCase(),mid,851,side?59:49,cream);
+ c.globalAlpha=.4;
+ rect(mid-460,794,920,1.5,gold);
+ c.globalAlpha=.88;
+ c.textBaseline='middle';c.textAlign='center';
+ c.fillStyle=cream;
+ if(side){
+  c.letterSpacing='6px';
+  c.font=`600 25px ${crewFont}`;
+  c.fillText(team.inscription.toUpperCase(),mid,852)
+ }else{
+  c.letterSpacing='5px';
+  c.font=`italic 27px ${serif}`;
+  c.fillText(team.inscription,mid,852)
+ }
  c.restore();
  print('D I C E',tx,151,52);
 
